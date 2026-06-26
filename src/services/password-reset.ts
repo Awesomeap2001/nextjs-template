@@ -12,7 +12,9 @@ const TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
  * are invalidated first (one active link at a time). Returns the **raw** token
  * to embed in the email link — only its hash is stored.
  */
-export async function createPasswordResetToken(userId: string): Promise<string> {
+export async function createPasswordResetToken(
+  userId: string,
+): Promise<string> {
   await db
     .delete(passwordResetTokens)
     .where(eq(passwordResetTokens.userId, userId));

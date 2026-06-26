@@ -32,7 +32,10 @@ export function AdminLoginForm({ bootstrap }: { bootstrap: boolean }) {
   );
 
   return (
-    <form action={formAction} className="grid gap-4 rounded-xl border bg-card p-6">
+    <form
+      action={formAction}
+      className="bg-card grid gap-4 rounded-xl border p-6"
+    >
       {bootstrap ? (
         <div className="grid gap-2">
           <Label htmlFor="name">Name</Label>

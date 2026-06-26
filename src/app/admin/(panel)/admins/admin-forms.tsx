@@ -78,7 +78,7 @@ export function CreateAdminForm() {
             <Label htmlFor="password">Password</Label>
             <Input id="password" name="password" type="password" required />
           </div>
-          <div className="sm:col-span-3 flex items-center gap-3">
+          <div className="flex items-center gap-3 sm:col-span-3">
             <CreateSubmit />
             {state.error ? (
               <span className="text-destructive text-sm">{state.error}</span>

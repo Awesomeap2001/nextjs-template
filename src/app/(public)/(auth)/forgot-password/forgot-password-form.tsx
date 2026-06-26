@@ -21,15 +21,15 @@ function SubmitButton() {
 }
 
 export function ForgotPasswordForm() {
-  const [state, formAction] = useActionState<PasswordResetActionState, FormData>(
-    requestPasswordReset,
-    {},
-  );
+  const [state, formAction] = useActionState<
+    PasswordResetActionState,
+    FormData
+  >(requestPasswordReset, {});
 
   return (
     <form
       action={formAction}
-      className="grid gap-4 rounded-xl border bg-card p-6"
+      className="bg-card grid gap-4 rounded-xl border p-6"
     >
       <div className="grid gap-2">
         <Label htmlFor="email">Email</Label>

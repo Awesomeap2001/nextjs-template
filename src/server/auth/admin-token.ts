@@ -23,7 +23,9 @@ export interface AdminTokenPayload {
   role: string;
 }
 
-export async function signAdminToken(payload: AdminTokenPayload): Promise<string> {
+export async function signAdminToken(
+  payload: AdminTokenPayload,
+): Promise<string> {
   return new SignJWT({ email: payload.email, role: payload.role })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.id)

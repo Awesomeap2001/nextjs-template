@@ -7,10 +7,7 @@ import {
   createPasswordResetToken,
 } from "@/services/password-reset";
 import { getUserByEmail, updateUserPassword } from "@/services/user";
-import {
-  forgotPasswordSchema,
-  resetPasswordSchema,
-} from "@/validations/auth";
+import { forgotPasswordSchema, resetPasswordSchema } from "@/validations/auth";
 
 export interface PasswordResetActionState {
   error?: string;

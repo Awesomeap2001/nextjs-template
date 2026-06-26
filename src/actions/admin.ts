@@ -4,11 +4,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import {
-  ADMIN_COOKIE,
-  ADMIN_SESSION_MAX_AGE,
-  ROUTES,
-} from "@/constants";
+import { ADMIN_COOKIE, ADMIN_SESSION_MAX_AGE, ROUTES } from "@/constants";
 import { env } from "@/lib/env";
 import { requireAdmin } from "@/server/auth/admin";
 import { signAdminToken } from "@/server/auth/admin-token";

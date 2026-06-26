@@ -23,14 +23,14 @@ function SubmitButton() {
 }
 
 export function ResetPasswordForm({ token }: { token: string }) {
-  const [state, formAction] = useActionState<PasswordResetActionState, FormData>(
-    resetPassword,
-    {},
-  );
+  const [state, formAction] = useActionState<
+    PasswordResetActionState,
+    FormData
+  >(resetPassword, {});
 
   if (state.success) {
     return (
-      <div className="grid gap-4 rounded-xl border bg-card p-6 text-center">
+      <div className="bg-card grid gap-4 rounded-xl border p-6 text-center">
         <p className="text-sm text-emerald-600">{state.success}</p>
         <Button asChild size="lg" className="w-full">
           <Link href={ROUTES.signIn}>Go to sign in</Link>
@@ -42,7 +42,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   return (
     <form
       action={formAction}
-      className="grid gap-4 rounded-xl border bg-card p-6"
+      className="bg-card grid gap-4 rounded-xl border p-6"
     >
       <input type="hidden" name="token" value={token} />
       <div className="grid gap-2">

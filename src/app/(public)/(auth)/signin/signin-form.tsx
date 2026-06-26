@@ -24,7 +24,10 @@ export function SignInForm() {
   );
 
   return (
-    <form action={formAction} className="grid gap-4 rounded-xl border bg-card p-6">
+    <form
+      action={formAction}
+      className="bg-card grid gap-4 rounded-xl border p-6"
+    >
       <div className="grid gap-2">
         <Label htmlFor="email">Email</Label>
         <Input

@@ -40,7 +40,10 @@ export default async function SignInPage() {
         </p>
         <p className="text-muted-foreground mt-2 text-center text-sm">
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="text-foreground font-medium underline-offset-4 hover:underline">
+          <Link
+            href="/signup"
+            className="text-foreground font-medium underline-offset-4 hover:underline"
+          >
             Sign up
           </Link>
         </p>

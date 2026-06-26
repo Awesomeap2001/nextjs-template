@@ -29,7 +29,8 @@ function labelFor(segment: string) {
 export function AdminBreadcrumb() {
   const pathname = usePathname();
   const sub = pathname.split("/").filter(Boolean).slice(1); // drop "admin"
-  const pageLabel = sub.length === 0 ? "Dashboard" : labelFor(sub[sub.length - 1]!);
+  const pageLabel =
+    sub.length === 0 ? "Dashboard" : labelFor(sub[sub.length - 1]!);
 
   return (
     <Breadcrumb>

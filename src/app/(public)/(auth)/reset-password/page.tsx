@@ -42,7 +42,7 @@ export default async function ResetPasswordPage({
         {token ? (
           <ResetPasswordForm token={token} />
         ) : (
-          <div className="grid gap-4 rounded-xl border bg-card p-6 text-center">
+          <div className="bg-card grid gap-4 rounded-xl border p-6 text-center">
             <p className="text-muted-foreground text-sm">
               Request a new reset link to continue.
             </p>

@@ -24,10 +24,19 @@ export function SignUpForm() {
   );
 
   return (
-    <form action={formAction} className="grid gap-4 rounded-xl border bg-card p-6">
+    <form
+      action={formAction}
+      className="bg-card grid gap-4 rounded-xl border p-6"
+    >
       <div className="grid gap-2">
         <Label htmlFor="name">Name</Label>
-        <Input id="name" name="name" autoComplete="name" placeholder="Jane Doe" required />
+        <Input
+          id="name"
+          name="name"
+          autoComplete="name"
+          placeholder="Jane Doe"
+          required
+        />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="email">Email</Label>

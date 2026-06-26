@@ -42,15 +42,13 @@ export default async function AdminDashboardPage() {
     <div className="mx-auto max-w-4xl space-y-8">
       <div>
         <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <p className="text-muted-foreground">
-          Welcome back, {admin.email}.
-        </p>
+        <p className="text-muted-foreground">Welcome back, {admin.email}.</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         {stats.map((stat) => {
           const card = (
-            <Card className="transition-colors hover:border-foreground/20">
+            <Card className="hover:border-foreground/20 transition-colors">
               <CardHeader>
                 <CardDescription className="flex items-center gap-2">
                   <stat.icon className="size-4" />
