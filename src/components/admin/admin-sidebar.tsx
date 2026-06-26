@@ -47,7 +47,8 @@ type AdminNavItem =
 
 const navItems: AdminNavItem[] = [
   { label: "Dashboard", icon: LayoutDashboardIcon, href: ROUTES.admin },
-  { label: "Admins", icon: UsersIcon, href: "/admin/admins" },
+  { label: "Users", icon: UsersIcon, href: "/admin/users" },
+  { label: "Admins", icon: ShieldIcon, href: "/admin/admins" },
   // Collapsible (dropdown) example — give an item `items` instead of `href`:
   // {
   //   label: "Settings",
