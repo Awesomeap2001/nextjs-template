@@ -1,6 +1,13 @@
 import { relations } from "drizzle-orm";
 import { index, pgTableCreator, primaryKey } from "drizzle-orm/pg-core";
-import { type AdapterAccount } from "next-auth/adapters";
+import { v7 as uuidv7 } from "uuid";
+
+/**
+ * next-auth's `AdapterAccount["type"]`, inlined so drizzle-kit's schema loader
+ * doesn't have to resolve the `next-auth/adapters` subpath (not exported by
+ * next-auth v5 in a way Node's resolver accepts).
+ */
+type AdapterAccountType = "oauth" | "oidc" | "email" | "webauthn";
 
 /**
  * This is an example of how to use the multi-project schema feature of Drizzle ORM. Use the same
@@ -8,7 +15,7 @@ import { type AdapterAccount } from "next-auth/adapters";
  *
  * @see https://orm.drizzle.team/docs/goodies#multi-project-schema
  */
-export const createTable = pgTableCreator((name) => `t3-template_${name}`);
+export const createTable = pgTableCreator((name) => `${name}`);
 
 export const posts = createTable(
   "post",
@@ -16,7 +23,7 @@ export const posts = createTable(
     id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
     name: d.varchar({ length: 256 }),
     createdById: d
-      .varchar({ length: 255 })
+      .uuid()
       .notNull()
       .references(() => users.id),
     createdAt: d
@@ -33,12 +40,11 @@ export const posts = createTable(
 
 export const users = createTable("user", (d) => ({
   id: d
-    .varchar({ length: 255 })
-    .notNull()
+    .uuid()
     .primaryKey()
-    .$defaultFn(() => crypto.randomUUID()),
+    .$defaultFn(() => uuidv7()),
   name: d.varchar({ length: 255 }),
-  email: d.varchar({ length: 255 }).notNull(),
+  email: d.varchar({ length: 255 }).notNull().unique(),
   emailVerified: d
     .timestamp({
       mode: "date",
@@ -46,7 +52,35 @@ export const users = createTable("user", (d) => ({
     })
     .$defaultFn(() => /* @__PURE__ */ new Date()),
   image: d.varchar({ length: 255 }),
+  // Set when the user signs up with email + password (credentials provider).
+  // Null for users created purely through an OAuth provider.
+  passwordHash: d.varchar({ length: 255 }),
 }));
+
+/**
+ * Admins live in their OWN table, completely separate from `users`. They have a
+ * dedicated login (`/admin/login`) and their own cookie session, so the user
+ * auth system and the admin auth system never share credentials or sessions.
+ */
+export const admins = createTable(
+  "admin",
+  (d) => ({
+    id: d
+      .uuid()
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    name: d.varchar({ length: 255 }).notNull(),
+    email: d.varchar({ length: 255 }).notNull().unique(),
+    passwordHash: d.varchar({ length: 255 }).notNull(),
+    role: d.varchar({ length: 50 }).notNull().default("admin"),
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .$defaultFn(() => /* @__PURE__ */ new Date())
+      .notNull(),
+    updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+  }),
+  (t) => [index("admin_email_idx").on(t.email)],
+);
 
 export const usersRelations = relations(users, ({ many }) => ({
   accounts: many(accounts),
@@ -56,10 +90,10 @@ export const accounts = createTable(
   "account",
   (d) => ({
     userId: d
-      .varchar({ length: 255 })
+      .uuid()
       .notNull()
       .references(() => users.id),
-    type: d.varchar({ length: 255 }).$type<AdapterAccount["type"]>().notNull(),
+    type: d.varchar({ length: 255 }).$type<AdapterAccountType>().notNull(),
     provider: d.varchar({ length: 255 }).notNull(),
     providerAccountId: d.varchar({ length: 255 }).notNull(),
     refresh_token: d.text(),
@@ -83,9 +117,9 @@ export const accountsRelations = relations(accounts, ({ one }) => ({
 export const sessions = createTable(
   "session",
   (d) => ({
-    sessionToken: d.varchar({ length: 255 }).notNull().primaryKey(),
+    sessionToken: d.varchar({ length: 255 }).primaryKey(),
     userId: d
-      .varchar({ length: 255 })
+      .uuid()
       .notNull()
       .references(() => users.id),
     expires: d.timestamp({ mode: "date", withTimezone: true }).notNull(),
@@ -105,4 +139,30 @@ export const verificationTokens = createTable(
     expires: d.timestamp({ mode: "date", withTimezone: true }).notNull(),
   }),
   (t) => [primaryKey({ columns: [t.identifier, t.token] })],
+);
+
+/**
+ * Single-use password-reset tokens. We store only a HASH of the token (the raw
+ * token goes in the emailed link), so a DB leak can't be used to reset
+ * passwords. Rows are deleted on use and cascade when the user is removed.
+ */
+export const passwordResetTokens = createTable(
+  "password_reset_token",
+  (d) => ({
+    id: d
+      .uuid()
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    userId: d
+      .uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: d.varchar({ length: 255 }).notNull().unique(),
+    expiresAt: d.timestamp({ withTimezone: true }).notNull(),
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .$defaultFn(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  }),
+  (t) => [index("prt_user_id_idx").on(t.userId)],
 );

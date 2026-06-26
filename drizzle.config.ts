@@ -1,6 +1,6 @@
 import { type Config } from "drizzle-kit";
 
-import { env } from "@/env";
+import { env } from "@/lib/env";
 
 export default {
   schema: "./src/server/db/schema.ts",
@@ -8,5 +8,4 @@ export default {
   dbCredentials: {
     url: env.DATABASE_URL,
   },
-  tablesFilter: ["t3-template_*"],
 } satisfies Config;

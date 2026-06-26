@@ -1,7 +1,8 @@
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { type DefaultSession, type NextAuthConfig } from "next-auth";
-import DiscordProvider from "next-auth/providers/discord";
+import Credentials from "next-auth/providers/credentials";
 
+import { ROUTES } from "@/constants";
 import { db } from "@/server/db";
 import {
   accounts,
@@ -9,6 +10,9 @@ import {
   users,
   verificationTokens,
 } from "@/server/db/schema";
+import { getUserByEmail } from "@/services/user";
+import { credentialsSchema } from "@/validations/auth";
+import { verifyPassword } from "./password";
 
 /**
  * Module augmentation for `next-auth` types. Allows us to add custom properties to the `session`
@@ -38,13 +42,32 @@ declare module "next-auth" {
  */
 export const authConfig = {
   providers: [
-    DiscordProvider,
+    Credentials({
+      name: "Email and password",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      authorize: async (raw) => {
+        const parsed = credentialsSchema.safeParse(raw);
+        if (!parsed.success) return null;
+
+        const { email, password } = parsed.data;
+        const user = await getUserByEmail(email);
+        if (!user?.passwordHash) return null;
+        if (!verifyPassword(password, user.passwordHash)) return null;
+
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          image: user.image,
+        };
+      },
+    }),
     /**
-     * ...add more providers here.
-     *
-     * Most other providers require a bit more work than the Discord provider. For example, the
-     * GitHub provider requires you to add the `refresh_token_expires_in` field to the Account
-     * model. Refer to the NextAuth.js docs for the provider you want to use. Example:
+     * ...add more providers here (e.g. Discord, GitHub). OAuth providers will
+     * use the Drizzle adapter below to persist accounts.
      *
      * @see https://next-auth.js.org/providers/github
      */
@@ -55,13 +78,28 @@ export const authConfig = {
     sessionsTable: sessions,
     verificationTokensTable: verificationTokens,
   }),
+  // The Credentials provider requires JWT-based sessions.
+  session: { strategy: "jwt" },
+  pages: {
+    signIn: ROUTES.signIn,
+  },
   callbacks: {
-    session: ({ session, user }) => ({
-      ...session,
-      user: {
-        ...session.user,
-        id: user.id,
-      },
-    }),
+    // Persist the user id on the token at sign-in (jwt strategy). `name`/`email`
+    // are populated by NextAuth's defaults. On `update()` (e.g. after a profile
+    // edit) refresh the mutable fields so the cookie — and anything reading
+    // `auth()` like the header — reflects the new value without re-login.
+    jwt: ({ token, user, trigger, session }) => {
+      if (user) token.sub = user.id;
+      if (trigger === "update" && session && typeof session === "object") {
+        const next = session as { user?: { name?: unknown } };
+        if (typeof next.user?.name === "string") token.name = next.user.name;
+      }
+      return token;
+    },
+    // Expose the user id on the session for the client/server.
+    session: ({ session, token }) => {
+      if (token.sub) session.user.id = token.sub;
+      return session;
+    },
   },
 } satisfies NextAuthConfig;
