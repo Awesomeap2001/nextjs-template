@@ -8,9 +8,10 @@ import { auth } from "@/server/auth";
  * Gate for all authenticated **user** pages. Any route placed under
  * `(protected)/` inherits this check — no per-page guard needed.
  *
- * Gating happens here (a server component) rather than in `middleware.ts`
- * because the user `auth` instance imports the Drizzle adapter + DB and is not
- * edge-safe. The admin area can use middleware because its token is edge-safe.
+ * Gating happens here (a server component) rather than in `proxy.ts` to keep
+ * the proxy bundle light — the user `auth` instance pulls in the Drizzle
+ * adapter + DB. The admin area gates in `proxy.ts` because its token check is a
+ * light `jose` verify with no DB.
  */
 export default async function ProtectedLayout({
   children,

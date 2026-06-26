@@ -16,7 +16,10 @@ interface SendEmailArgs extends EmailContent {
 export async function sendEmail({ to, subject, html, text }: SendEmailArgs) {
   const transporter = getTransporter();
   if (!transporter) {
-    console.warn(`[email] SMTP not configured — skipped "${subject}" → ${to}`);
+    const recipients = Array.isArray(to) ? to.join(", ") : to;
+    console.warn(
+      `[email] SMTP not configured — skipped "${subject}" → ${recipients}`,
+    );
     return;
   }
 

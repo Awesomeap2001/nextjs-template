@@ -1,17 +1,16 @@
-import { FlatCompat } from "@eslint/eslintrc";
+// eslint-config-next v16 ships a flat config array — import it directly instead
+// of the old `FlatCompat().extends("next/core-web-vitals")` shim (which now
+// crashes on the flat config with a circular-JSON error).
+import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 import tseslint from "typescript-eslint";
 // @ts-ignore -- no types for this plugin
 import drizzle from "eslint-plugin-drizzle";
-
-const compat = new FlatCompat({
-  baseDirectory: import.meta.dirname,
-});
 
 export default tseslint.config(
   {
     ignores: [".next"],
   },
-  ...compat.extends("next/core-web-vitals"),
+  ...nextCoreWebVitals,
   {
     files: ["**/*.ts", "**/*.tsx"],
     plugins: {
@@ -46,6 +45,15 @@ export default tseslint.config(
         "error",
         { drizzleObjectName: ["db", "ctx.db"] },
       ],
+    },
+  },
+  {
+    // shadcn/ui primitives are vendored generated code we don't hand-edit. The
+    // react-hooks v7 rule bundled with eslint-config-next 16 flags their
+    // init-from-external-system effects; silence it for those files only.
+    files: ["src/components/ui/**", "src/hooks/use-mobile.ts"],
+    rules: {
+      "react-hooks/set-state-in-effect": "off",
     },
   },
   {

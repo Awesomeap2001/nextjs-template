@@ -3,6 +3,7 @@ import Link from "next/link";
 import { auth } from "@/server/auth";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/layout/user-menu";
+import { APP_NAME } from "@/constants";
 
 const navLinks = [{ href: "/", label: "Home" }];
 
@@ -17,7 +18,7 @@ export async function Header() {
             <span className="bg-primary text-primary-foreground grid size-7 place-items-center rounded-lg text-sm font-bold">
               T3
             </span>
-            <span className="hidden sm:inline">T3 Template</span>
+            <span className="hidden sm:inline">{APP_NAME}</span>
           </Link>
           <nav className="hidden items-center gap-1 md:flex">
             {navLinks.map((link) => (

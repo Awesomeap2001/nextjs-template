@@ -1,6 +1,6 @@
 /**
- * App-wide constants. Keep this module free of Node-only APIs so it stays
- * safe to import from edge code (e.g. `middleware.ts`) and the client.
+ * App-wide constants. Keep this module dependency-light (no DB imports) so it
+ * stays safe to import from anywhere — `proxy.ts`, server, and the client.
  */
 
 /** Product name — used in `<title>` templates and Open Graph metadata. */

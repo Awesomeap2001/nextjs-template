@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/constants";
 import Link from "next/link";
 
 const footerLinks = [
@@ -14,7 +15,7 @@ export function Footer() {
             T3
           </span>
           <span className="text-muted-foreground">
-            © {new Date().getFullYear()} T3 Template. All rights reserved.
+            © {new Date().getFullYear()} {APP_NAME}. All rights reserved.
           </span>
         </div>
         <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">

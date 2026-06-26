@@ -1,16 +1,16 @@
-// Import jose subpaths (not the barrel) so the edge middleware bundle doesn't
-// pull in the JWE/CompressionStream code path we never use.
+// Import jose subpaths (not the barrel) so the proxy bundle doesn't pull in the
+// JWE/CompressionStream code path we never use.
 import { SignJWT } from "jose/jwt/sign";
 import { jwtVerify } from "jose/jwt/verify";
 
 import { env } from "@/lib/env";
 
 /**
- * Edge-safe admin session token (signed JWT via `jose`).
+ * Admin session token (signed JWT via `jose`).
  *
- * This file must stay free of Node-only APIs and database imports so it can be
- * used from `middleware.ts` (edge runtime). Password hashing and DB lookups
- * live elsewhere.
+ * Kept free of database imports so it stays a light dependency for `proxy.ts`,
+ * which verifies the token on every `/admin/*` request. Password hashing and DB
+ * lookups live elsewhere.
  */
 
 const secret = new TextEncoder().encode(
