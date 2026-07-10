@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 
 import { ADMIN_COOKIE, ADMIN_SESSION_MAX_AGE, ROUTES } from "@/constants";
 import { env } from "@/lib/env";
+import { logger } from "@/lib/logger";
 import { requireAdmin } from "@/server/auth/admin";
 import { signAdminToken } from "@/server/auth/admin-token";
 import { verifyPassword } from "@/server/auth/password";
@@ -14,8 +15,14 @@ import {
   createAdmin as createAdminRecord,
   deleteAdminById,
   getAdminByEmail,
+  getAdminById,
+  updateAdminPassword,
 } from "@/services/admin";
-import { adminLoginSchema, newAdminSchema } from "@/validations/admin";
+import {
+  adminLoginSchema,
+  changeAdminPasswordSchema,
+  newAdminSchema,
+} from "@/validations/admin";
 
 export interface AdminActionState {
   error?: string;
@@ -115,6 +122,42 @@ export async function createAdmin(
 
   revalidatePath("/admin/admins");
   return { success: `Admin "${parsed.data.email}" created` };
+}
+
+/**
+ * Change the signed-in admin's own password. Requires the current password, so
+ * a hijacked open session can't lock the owner out. The admin cookie stays
+ * valid — it carries `{ id, email, role }`, nothing derived from the password.
+ */
+export async function changeAdminPassword(
+  _prev: AdminActionState,
+  formData: FormData,
+): Promise<AdminActionState> {
+  const session = await requireAdmin();
+
+  const parsed = changeAdminPasswordSchema.safeParse({
+    currentPassword: formData.get("currentPassword"),
+    newPassword: formData.get("newPassword"),
+    confirmPassword: formData.get("confirmPassword"),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  const admin = await getAdminById(session.id);
+  if (!admin) return { error: "Admin account not found" };
+
+  if (!verifyPassword(parsed.data.currentPassword, admin.passwordHash)) {
+    logger.warn("Admin password change rejected: wrong current password", {
+      adminId: admin.id,
+    });
+    return { error: "Current password is incorrect" };
+  }
+
+  await updateAdminPassword(admin.id, parsed.data.newPassword);
+  logger.info("Admin password changed", { adminId: admin.id });
+
+  return { success: "Password changed" };
 }
 
 export async function deleteAdmin(formData: FormData) {

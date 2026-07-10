@@ -13,6 +13,22 @@ export const newAdminSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
+/** Change-password form for the signed-in admin (their own account). */
+export const changeAdminPasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Current password is required"),
+    newPassword: z.string().min(8, "Password must be at least 8 characters"),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  })
+  .refine((d) => d.newPassword !== d.currentPassword, {
+    message: "New password must differ from the current one",
+    path: ["newPassword"],
+  });
+
 /**
  * Query params for the admin users listing (`GET /api/admin/users`). Coerces
  * the raw `searchParams` strings into numbers and applies safe defaults, so the
@@ -28,4 +44,7 @@ export const listUsersQuerySchema = z.object({
 
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 export type NewAdminInput = z.infer<typeof newAdminSchema>;
+export type ChangeAdminPasswordInput = z.infer<
+  typeof changeAdminPasswordSchema
+>;
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;

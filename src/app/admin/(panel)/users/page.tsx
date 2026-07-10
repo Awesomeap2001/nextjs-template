@@ -13,9 +13,5 @@ export default async function AdminUsersPage() {
   // fetches client-side via TanStack Query against `/api/admin/users`.
   await requireAdmin();
 
-  return (
-    <div className="mx-auto max-w-5xl">
-      <UsersTable />
-    </div>
-  );
+  return <UsersTable />;
 }

@@ -13,6 +13,18 @@ export function getAdminByEmail(email: string) {
   return db.query.admins.findFirst({ where: eq(admins.email, email) });
 }
 
+export function getAdminById(id: string) {
+  return db.query.admins.findFirst({ where: eq(admins.id, id) });
+}
+
+/** Hash + store a new password for an admin. */
+export async function updateAdminPassword(id: string, password: string) {
+  await db
+    .update(admins)
+    .set({ passwordHash: hashPassword(password) })
+    .where(eq(admins.id, id));
+}
+
 /** True if at least one admin row exists (used to gate bootstrap). */
 export async function anyAdminExists() {
   const rows = await db.select({ id: admins.id }).from(admins).limit(1);
