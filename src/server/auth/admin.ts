@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { ADMIN_COOKIE } from "@/constants";
-import { getAdminById } from "@/services/admin";
+import { getValidAdminSession } from "@/services/admin-session";
 import { verifyAdminToken, type AdminTokenPayload } from "./admin-token";
 
 /**
@@ -23,14 +23,19 @@ export const getAdminSession = cache(
     const payload = await verifyAdminToken(token);
     if (!payload) return null;
 
-    // Revocation check: a valid signature isn't enough — the admin row must
-    // still exist. Otherwise a deleted admin's cookie stays usable until it
-    // expires. Role is read from the DB, not the token, so demotions apply
-    // immediately instead of at re-login.
-    const admin = await getAdminById(payload.id);
-    if (!admin) return null;
+    // The signature only proves WE issued the token; the session row is the
+    // source of truth. Deleted row (logout, password change, revocation) or
+    // deleted admin (cascade) → no session. Role comes from the DB, so
+    // demotions apply immediately.
+    const admin = await getValidAdminSession(payload.sessionId);
+    if (admin?.id !== payload.id) return null;
 
-    return { id: admin.id, email: admin.email, role: admin.role };
+    return {
+      id: admin.id,
+      email: admin.email,
+      role: admin.role,
+      sessionId: payload.sessionId,
+    };
   },
 );
 

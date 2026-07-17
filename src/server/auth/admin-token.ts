@@ -44,12 +44,18 @@ export interface AdminTokenPayload {
   id: string;
   email: string;
   role: string;
+  /** Points at an `admin_session` row — the row is the source of truth. */
+  sessionId: string;
 }
 
 export async function signAdminToken(
   payload: AdminTokenPayload,
 ): Promise<string> {
-  return new SignJWT({ email: payload.email, role: payload.role })
+  return new SignJWT({
+    email: payload.email,
+    role: payload.role,
+    sid: payload.sessionId,
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.id)
     .setIssuedAt()
@@ -65,11 +71,18 @@ export async function verifyAdminToken(
     const { payload } = await jwtVerify(token, getSecret(), {
       algorithms: ["HS256"],
     });
-    if (!payload.sub || typeof payload.email !== "string") return null;
+    if (
+      !payload.sub ||
+      typeof payload.email !== "string" ||
+      typeof payload.sid !== "string"
+    ) {
+      return null;
+    }
     return {
       id: payload.sub,
       email: payload.email,
       role: typeof payload.role === "string" ? payload.role : "admin",
+      sessionId: payload.sid,
     };
   } catch {
     return null;

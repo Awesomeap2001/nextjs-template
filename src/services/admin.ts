@@ -17,7 +17,7 @@ export function getAdminById(id: string) {
   return db.query.admins.findFirst({ where: eq(admins.id, id) });
 }
 
-/** Hash + store a new password for an admin. */
+/** Hash + store a new password (session revocation is the caller's job). */
 export async function updateAdminPassword(id: string, password: string) {
   await db
     .update(admins)

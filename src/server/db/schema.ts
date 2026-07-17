@@ -84,6 +84,29 @@ export const admins = createTable(
   (t) => [index("admin_email_idx").on(t.email)],
 );
 
+/**
+ * Server-side admin sessions. The admin cookie is a signed JWT carrying the
+ * session id — the signature keeps the proxy's optimistic check cheap, while
+ * the row is the source of truth: delete it and the token is dead. Logout
+ * deletes one row; password change/reset deletes all of an admin's rows.
+ */
+export const adminSessions = createTable(
+  "admin_session",
+  (d) => ({
+    id: d
+      .uuid()
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    adminId: d
+      .uuid()
+      .notNull()
+      .references(() => admins.id, { onDelete: "cascade" }),
+    expiresAt: d.timestamp({ withTimezone: true }).notNull(),
+    createdAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [index("admin_session_admin_id_idx").on(t.adminId)],
+);
+
 export const usersRelations = relations(users, ({ many }) => ({
   accounts: many(accounts),
 }));
@@ -194,4 +217,26 @@ export const passwordResetTokens = createTable(
       .notNull(),
   }),
   (t) => [index("prt_user_id_idx").on(t.userId)],
+);
+
+/** Same single-use hashed-token scheme, for the separate admin auth system. */
+export const adminPasswordResetTokens = createTable(
+  "admin_password_reset_token",
+  (d) => ({
+    id: d
+      .uuid()
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    adminId: d
+      .uuid()
+      .notNull()
+      .references(() => admins.id, { onDelete: "cascade" }),
+    tokenHash: d.varchar({ length: 255 }).notNull().unique(),
+    expiresAt: d.timestamp({ withTimezone: true }).notNull(),
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .$defaultFn(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  }),
+  (t) => [index("aprt_admin_id_idx").on(t.adminId)],
 );

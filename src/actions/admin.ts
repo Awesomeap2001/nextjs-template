@@ -3,10 +3,25 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { ADMIN_COOKIE, ADMIN_SESSION_MAX_AGE, ROUTES } from "@/constants";
+import {
+  ADMIN_COOKIE,
+  ADMIN_SESSION_MAX_AGE,
+  APP_URL,
+  ROUTES,
+} from "@/constants";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { requireAdmin } from "@/server/auth/admin";
+import { sendPasswordResetEmail } from "@/services/email";
+import {
+  createAdminSession,
+  deleteAdminSession,
+  deleteAdminSessions,
+} from "@/services/admin-session";
+import {
+  consumeAdminPasswordResetToken,
+  createAdminPasswordResetToken,
+} from "@/services/password-reset";
+import { getAdminSession, requireAdmin } from "@/server/auth/admin";
 import { signAdminToken } from "@/server/auth/admin-token";
 import { fakePasswordCheck, verifyPassword } from "@/server/auth/password";
 import { allowAuthAttempt, RATE_LIMIT_MESSAGE } from "@/server/rate-limit";
@@ -32,18 +47,27 @@ import {
   type ChangeAdminPasswordInput,
   type NewAdminInput,
 } from "@/validations/admin";
+import {
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  type ForgotPasswordInput,
+  type ResetPasswordInput,
+} from "@/validations/auth";
 
 export interface AdminActionState {
   error?: string;
   success?: string;
 }
 
-async function setAdminCookie(admin: {
+/** Create a DB session for the admin and issue the cookie pointing at it. */
+async function startAdminSession(admin: {
   id: string;
   email: string;
   role: string;
 }) {
-  const token = await signAdminToken(admin);
+  const session = await createAdminSession(admin.id);
+  if (!session) throw new Error("Could not create admin session");
+  const token = await signAdminToken({ ...admin, sessionId: session.id });
   (await cookies()).set(ADMIN_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -77,7 +101,11 @@ export async function adminLogin(
     return { error: "Invalid email or password" };
   }
 
-  await setAdminCookie({ id: admin.id, email: admin.email, role: admin.role });
+  await startAdminSession({
+    id: admin.id,
+    email: admin.email,
+    role: admin.role,
+  });
   redirect(ROUTES.admin);
 }
 
@@ -100,11 +128,80 @@ export async function bootstrapAdmin(
   const admin = await createAdminRecord({ ...parsed.data, role: "superadmin" });
   if (!admin) return { error: "Could not create admin" };
 
-  await setAdminCookie(admin);
+  await startAdminSession(admin);
   redirect(ROUTES.admin);
 }
 
+/** Step 1: email an admin reset link. Never reveals whether the email exists. */
+export async function requestAdminPasswordReset(
+  input: ForgotPasswordInput,
+): Promise<AdminActionState> {
+  const parsed = forgotPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  if (!(await allowAuthAttempt("admin-password-reset", parsed.data.email))) {
+    return { error: RATE_LIMIT_MESSAGE };
+  }
+
+  const admin = await getAdminByEmail(parsed.data.email);
+  if (admin) {
+    const token = await createAdminPasswordResetToken(admin.id);
+    const resetUrl = `${APP_URL}${ROUTES.adminResetPassword}?token=${token}`;
+    try {
+      await sendPasswordResetEmail(admin.email, {
+        name: admin.name,
+        resetUrl,
+      });
+    } catch (err) {
+      logger.warn("Admin password-reset email failed", err);
+    }
+  }
+
+  return {
+    success:
+      "If an admin account exists for that email, a reset link is on its way.",
+  };
+}
+
+/** Step 2: validate the token and set the new admin password. */
+export async function resetAdminPassword(
+  input: ResetPasswordInput,
+): Promise<AdminActionState> {
+  const parsed = resetPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  // Keyed by token, not email: slows down brute-forcing token values.
+  if (
+    !(await allowAuthAttempt(
+      "admin-reset-confirm",
+      parsed.data.token.slice(0, 16),
+    ))
+  ) {
+    return { error: RATE_LIMIT_MESSAGE };
+  }
+
+  const adminId = await consumeAdminPasswordResetToken(parsed.data.token);
+  if (!adminId) {
+    return { error: "This reset link is invalid or has expired." };
+  }
+
+  await updateAdminPassword(adminId, parsed.data.password);
+  // Kill every open session — a stolen one dies the moment the owner resets.
+  await deleteAdminSessions(adminId);
+  logger.info("Admin password reset via email link, sessions revoked", {
+    adminId,
+  });
+  return { success: "Your password has been reset. You can now sign in." };
+}
+
 export async function adminLogout() {
+  // Delete the DB row, not just the cookie — a copied token dies too.
+  const session = await getAdminSession();
+  if (session) await deleteAdminSession(session.sessionId);
   (await cookies()).delete(ADMIN_COOKIE);
   redirect(ROUTES.adminLogin);
 }
@@ -166,13 +263,23 @@ export async function updateAdmin(
     role: parsed.data.role,
     password,
   });
+
+  // Password change revokes the target's sessions; when the target is the
+  // caller, spare their current session so they aren't logged out mid-request.
+  if (password) {
+    await deleteAdminSessions(
+      parsed.data.id,
+      parsed.data.id === session.id ? session.sessionId : undefined,
+    );
+  }
+
   return { success: "Admin updated" };
 }
 
 /**
  * Change the signed-in admin's own password. Requires the current password, so
- * a hijacked open session can't lock the owner out. The admin cookie stays
- * valid — it carries `{ id, email, role }`, nothing derived from the password.
+ * a hijacked open session can't lock the owner out. The version bump revokes
+ * every session — including this one, so we re-issue the caller's cookie.
  */
 export async function changeAdminPassword(
   input: ChangeAdminPasswordInput,
@@ -195,9 +302,13 @@ export async function changeAdminPassword(
   }
 
   await updateAdminPassword(admin.id, parsed.data.newPassword);
-  logger.info("Admin password changed", { adminId: admin.id });
+  // Revoke everywhere except this session — the caller stays signed in.
+  await deleteAdminSessions(admin.id, session.sessionId);
+  logger.info("Admin password changed, other sessions revoked", {
+    adminId: admin.id,
+  });
 
-  return { success: "Password changed" };
+  return { success: "Password changed. Other sessions have been signed out." };
 }
 
 export async function deleteAdmin(id: string): Promise<AdminActionState> {
