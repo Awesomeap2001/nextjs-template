@@ -77,7 +77,6 @@ function UserForm({
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
   const mutation = isEdit ? updateUser : createUser;
-  const [serverError, setServerError] = React.useState<string | null>(null);
 
   const form = useForm<UserFormValues>({
     resolver: zodResolver(
@@ -92,7 +91,6 @@ function UserForm({
   const { errors } = form.formState;
 
   const onSubmit = form.handleSubmit((values) => {
-    setServerError(null);
     const options = {
       onSuccess: (state: { success?: string }) => {
         toast.success(
@@ -100,7 +98,7 @@ function UserForm({
         );
         onClose();
       },
-      onError: (err: Error) => setServerError(err.message),
+      onError: (err: Error) => toast.error(err.message),
     };
 
     if (user) {
@@ -146,8 +144,6 @@ function UserForm({
           />
           <FieldError errors={[errors.password]} />
         </Field>
-
-        {serverError && <FieldError>{serverError}</FieldError>}
 
         <DialogFooter>
           <DialogClose asChild>

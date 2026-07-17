@@ -2,9 +2,12 @@
 
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { CircleCheckIcon } from "lucide-react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 
 import { requestPasswordReset } from "@/actions/password-reset";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -19,7 +22,7 @@ import {
 } from "@/validations/auth";
 
 export function ForgotPasswordForm() {
-  const [serverError, setServerError] = React.useState<string | null>(null);
+  // Success stays inline (not a toast) — "check your email" must stay visible.
   const [success, setSuccess] = React.useState<string | null>(null);
   const form = useForm<ForgotPasswordInput>({
     resolver: zodResolver(forgotPasswordSchema),
@@ -28,11 +31,10 @@ export function ForgotPasswordForm() {
   const { errors, isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async (values) => {
-    setServerError(null);
     setSuccess(null);
     const result = await requestPasswordReset(values);
     if (result.error) {
-      setServerError(result.error);
+      toast.error(result.error);
     } else {
       setSuccess(result.success ?? null);
       form.reset();
@@ -59,8 +61,15 @@ export function ForgotPasswordForm() {
           <FieldError errors={[errors.email]} />
         </Field>
 
-        {serverError && <FieldError>{serverError}</FieldError>}
-        {success && <p className="text-sm text-emerald-600">{success}</p>}
+        {success && (
+          <Alert className="border-emerald-600/30 bg-emerald-500/5">
+            <CircleCheckIcon className="text-emerald-600 dark:text-emerald-400" />
+            <AlertTitle className="text-emerald-700 dark:text-emerald-400">
+              Check your inbox
+            </AlertTitle>
+            <AlertDescription>{success}</AlertDescription>
+          </Alert>
+        )}
 
         <Button
           type="submit"

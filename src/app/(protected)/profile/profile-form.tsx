@@ -46,7 +46,6 @@ import {
 } from "@/validations/profile";
 
 export function EditProfileForm({ name }: { name: string }) {
-  const [serverError, setServerError] = React.useState<string | null>(null);
   const form = useForm<UpdateProfileInput>({
     resolver: zodResolver(updateProfileSchema),
     defaultValues: { name },
@@ -54,9 +53,8 @@ export function EditProfileForm({ name }: { name: string }) {
   const { errors, isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async (values) => {
-    setServerError(null);
     const result = await updateProfile(values);
-    if (result.error) setServerError(result.error);
+    if (result.error) toast.error(result.error);
     else toast.success(result.success ?? "Profile updated");
   });
 
@@ -79,8 +77,6 @@ export function EditProfileForm({ name }: { name: string }) {
               <FieldError errors={[errors.name]} />
             </Field>
 
-            {serverError && <FieldError>{serverError}</FieldError>}
-
             <div>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? "Saving…" : "Save changes"}
@@ -94,7 +90,6 @@ export function EditProfileForm({ name }: { name: string }) {
 }
 
 export function ChangePasswordForm() {
-  const [serverError, setServerError] = React.useState<string | null>(null);
   const form = useForm<ChangePasswordInput>({
     resolver: zodResolver(changePasswordSchema),
     defaultValues: {
@@ -106,10 +101,9 @@ export function ChangePasswordForm() {
   const { errors, isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async (values) => {
-    setServerError(null);
     const result = await changePassword(values);
     if (result.error) {
-      setServerError(result.error);
+      toast.error(result.error);
     } else {
       toast.success(result.success ?? "Password changed");
       form.reset();
@@ -163,8 +157,6 @@ export function ChangePasswordForm() {
                 <FieldError errors={[errors.confirmPassword]} />
               </Field>
             </div>
-
-            {serverError && <FieldError>{serverError}</FieldError>}
 
             <div>
               <Button type="submit" disabled={isSubmitting}>

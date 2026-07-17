@@ -30,7 +30,6 @@ import {
 
 // Lives in its own component so it mounts fresh with `DialogContent` per open.
 function ChangePasswordForm({ onDone }: { onDone: () => void }) {
-  const [serverError, setServerError] = React.useState<string | null>(null);
   const form = useForm<ChangeAdminPasswordInput>({
     resolver: zodResolver(changeAdminPasswordSchema),
     defaultValues: {
@@ -42,10 +41,9 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
   const { errors, isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async (values) => {
-    setServerError(null);
     const result = await changeAdminPassword(values);
     if (result.error) {
-      setServerError(result.error);
+      toast.error(result.error);
     } else {
       toast.success(result.success ?? "Password changed");
       onDone();
@@ -89,8 +87,6 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
           />
           <FieldError errors={[errors.confirmPassword]} />
         </Field>
-
-        {serverError && <FieldError>{serverError}</FieldError>}
 
         <DialogFooter>
           <DialogClose asChild>

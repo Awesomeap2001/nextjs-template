@@ -3,9 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { CircleCheckIcon } from "lucide-react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 
 import { resetPassword } from "@/actions/password-reset";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -21,7 +24,7 @@ import {
 } from "@/validations/auth";
 
 export function ResetPasswordForm({ token }: { token: string }) {
-  const [serverError, setServerError] = React.useState<string | null>(null);
+  // Success swaps the form for a persistent panel — not a transient toast.
   const [success, setSuccess] = React.useState<string | null>(null);
   const form = useForm<ResetPasswordFormInput>({
     resolver: zodResolver(resetPasswordFormSchema),
@@ -30,10 +33,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const { errors, isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async (values) => {
-    setServerError(null);
     const result = await resetPassword({ ...values, token });
     if (result.error) {
-      setServerError(result.error);
+      toast.error(result.error);
     } else {
       setSuccess(result.success ?? null);
     }
@@ -41,8 +43,14 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   if (success) {
     return (
-      <div className="bg-card grid gap-4 rounded-xl border p-6 text-center">
-        <p className="text-sm text-emerald-600">{success}</p>
+      <div className="bg-card grid gap-4 rounded-xl border p-6">
+        <Alert className="border-emerald-600/30 bg-emerald-500/5">
+          <CircleCheckIcon className="text-emerald-600 dark:text-emerald-400" />
+          <AlertTitle className="text-emerald-700 dark:text-emerald-400">
+            Password reset
+          </AlertTitle>
+          <AlertDescription>{success}</AlertDescription>
+        </Alert>
         <Button asChild size="lg" className="w-full">
           <Link href={ROUTES.signIn}>Go to sign in</Link>
         </Button>
@@ -80,8 +88,6 @@ export function ResetPasswordForm({ token }: { token: string }) {
           />
           <FieldError errors={[errors.confirmPassword]} />
         </Field>
-
-        {serverError && <FieldError>{serverError}</FieldError>}
 
         <Button
           type="submit"

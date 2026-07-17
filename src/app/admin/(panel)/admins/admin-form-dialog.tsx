@@ -96,7 +96,6 @@ function AdminForm({
   const createAdmin = useCreateAdmin();
   const updateAdmin = useUpdateAdmin();
   const mutation = isEdit ? updateAdmin : createAdmin;
-  const [serverError, setServerError] = React.useState<string | null>(null);
 
   const form = useForm<AdminFormValues>({
     resolver: zodResolver(
@@ -112,7 +111,6 @@ function AdminForm({
   const { errors } = form.formState;
 
   const onSubmit = form.handleSubmit((values) => {
-    setServerError(null);
     const options = {
       onSuccess: (state: { success?: string }) => {
         toast.success(
@@ -120,7 +118,7 @@ function AdminForm({
         );
         onClose();
       },
-      onError: (err: Error) => setServerError(err.message),
+      onError: (err: Error) => toast.error(err.message),
     };
 
     if (admin) {
@@ -200,8 +198,6 @@ function AdminForm({
           />
           <FieldError errors={[errors.password]} />
         </Field>
-
-        {serverError && <FieldError>{serverError}</FieldError>}
 
         <DialogFooter>
           <DialogClose asChild>

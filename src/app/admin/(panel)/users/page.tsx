@@ -8,8 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function AdminUsersPage() {
-  // Auth is gated by `proxy.ts` + the `(panel)` layout's `requireAdmin()`.
-  // The table itself fetches client-side via TanStack Query against
-  // `/api/admin/users`, which does its own session check.
   return <UsersTable />;
 }
