@@ -1,9 +1,14 @@
-import { APP_NAME } from "@/constants";
+import { APP_NAME, ROUTES } from "@/constants";
 import Link from "next/link";
 
 const footerLinks = [
-  { href: "/", label: "Home" },
-  { href: "/signin", label: "Sign in" },
+  { href: ROUTES.home, label: "Home" },
+  { href: ROUTES.about, label: "About" },
+  { href: ROUTES.contact, label: "Contact" },
+  { href: ROUTES.signIn, label: "Sign in" },
+  { href: ROUTES.privacyPolicy, label: "Privacy" },
+  { href: ROUTES.terms, label: "Terms" },
+  { href: ROUTES.cookiePolicy, label: "Cookies" },
 ];
 
 export function Footer() {

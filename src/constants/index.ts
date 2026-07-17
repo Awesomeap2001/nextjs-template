@@ -1,20 +1,14 @@
-/**
- * App-wide constants. Keep this module dependency-light (no DB imports) so it
- * stays safe to import from anywhere — `proxy.ts`, server, and the client.
- */
+import { env } from "@/lib/env";
 
 /** Product name — used in `<title>` templates and Open Graph metadata. */
-export const APP_NAME = "T3 Template";
+export const APP_NAME = "Icube Template";
 
 /** Default meta description for pages that don't set their own. */
 export const APP_DESCRIPTION =
   "Next.js + NextAuth + Drizzle starter with email/password auth and a fully separate admin panel.";
 
-/**
- * Public base URL, used as `metadataBase` so relative OG/icon URLs resolve.
- * Override per environment (e.g. your deployed domain) when you ship.
- */
-export const APP_URL = "http://localhost:3000";
+/** Public base URL — set NEXT_PUBLIC_APP_URL per deploy; localhost in dev. */
+export const APP_URL = env.NEXT_PUBLIC_APP_URL;
 
 /** Cookie name that stores the signed admin session JWT. */
 export const ADMIN_COOKIE = "admin_session";
@@ -35,4 +29,15 @@ export const ROUTES = {
   profile: "/profile",
   admin: "/admin",
   adminLogin: "/admin/login",
+  about: "/about",
+  contact: "/contact",
+  privacyPolicy: "/privacy-policy",
+  terms: "/terms",
+  cookiePolicy: "/cookie-policy",
 } as const;
+
+/** Shown on legal pages; bump when the copy changes. */
+export const LEGAL_LAST_UPDATED = "17 July 2026";
+
+/** Contact address referenced in legal copy. */
+export const SUPPORT_EMAIL = "support@example.com";
