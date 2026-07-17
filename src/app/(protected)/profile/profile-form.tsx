@@ -1,14 +1,15 @@
 "use client";
 
+import * as React from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Trash2Icon } from "lucide-react";
-import { type ReactNode, useActionState, useEffect, useRef } from "react";
-import { useFormStatus } from "react-dom";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 
 import {
   changePassword,
   deleteAccount,
   updateProfile,
-  type ProfileActionState,
 } from "@/actions/profile";
 import {
   AlertDialog,
@@ -29,33 +30,35 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-
-function SubmitButton({ children }: { children: ReactNode }) {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" disabled={pending}>
-      {pending ? "Saving…" : children}
-    </Button>
-  );
-}
-
-function Status({ state }: { state: ProfileActionState }) {
-  if (state.error) {
-    return <span className="text-destructive text-sm">{state.error}</span>;
-  }
-  if (state.success) {
-    return <span className="text-sm text-emerald-600">{state.success}</span>;
-  }
-  return null;
-}
+import { PasswordInput } from "@/components/ui/password-input";
+import {
+  changePasswordSchema,
+  updateProfileSchema,
+  type ChangePasswordInput,
+  type UpdateProfileInput,
+} from "@/validations/profile";
 
 export function EditProfileForm({ name }: { name: string }) {
-  const [state, formAction] = useActionState<ProfileActionState, FormData>(
-    updateProfile,
-    {},
-  );
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const form = useForm<UpdateProfileInput>({
+    resolver: zodResolver(updateProfileSchema),
+    defaultValues: { name },
+  });
+  const { errors, isSubmitting } = form.formState;
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setServerError(null);
+    const result = await updateProfile(values);
+    if (result.error) setServerError(result.error);
+    else toast.success(result.success ?? "Profile updated");
+  });
 
   return (
     <Card>
@@ -64,15 +67,26 @@ export function EditProfileForm({ name }: { name: string }) {
         <CardDescription>Update your display name.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form action={formAction} className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" name="name" defaultValue={name} required />
-          </div>
-          <div className="flex items-center gap-3">
-            <SubmitButton>Save changes</SubmitButton>
-            <Status state={state} />
-          </div>
+        <form onSubmit={onSubmit} noValidate>
+          <FieldGroup>
+            <Field data-invalid={!!errors.name}>
+              <FieldLabel htmlFor="name">Name</FieldLabel>
+              <Input
+                id="name"
+                aria-invalid={!!errors.name}
+                {...form.register("name")}
+              />
+              <FieldError errors={[errors.name]} />
+            </Field>
+
+            {serverError && <FieldError>{serverError}</FieldError>}
+
+            <div>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Saving…" : "Save changes"}
+              </Button>
+            </div>
+          </FieldGroup>
         </form>
       </CardContent>
     </Card>
@@ -80,15 +94,27 @@ export function EditProfileForm({ name }: { name: string }) {
 }
 
 export function ChangePasswordForm() {
-  const [state, formAction] = useActionState<ProfileActionState, FormData>(
-    changePassword,
-    {},
-  );
-  const formRef = useRef<HTMLFormElement>(null);
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const form = useForm<ChangePasswordInput>({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: {
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
+  });
+  const { errors, isSubmitting } = form.formState;
 
-  useEffect(() => {
-    if (state.success) formRef.current?.reset();
-  }, [state.success]);
+  const onSubmit = form.handleSubmit(async (values) => {
+    setServerError(null);
+    const result = await changePassword(values);
+    if (result.error) {
+      setServerError(result.error);
+    } else {
+      toast.success(result.success ?? "Password changed");
+      form.reset();
+    }
+  });
 
   return (
     <Card>
@@ -97,43 +123,55 @@ export function ChangePasswordForm() {
         <CardDescription>Change the password you sign in with.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form ref={formRef} action={formAction} className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="currentPassword">Current password</Label>
-            <Input
-              id="currentPassword"
-              name="currentPassword"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="newPassword">New password</Label>
-              <Input
-                id="newPassword"
-                name="newPassword"
-                type="password"
-                autoComplete="new-password"
-                required
+        <form onSubmit={onSubmit} noValidate>
+          <FieldGroup>
+            <Field data-invalid={!!errors.currentPassword}>
+              <FieldLabel htmlFor="currentPassword">
+                Current password
+              </FieldLabel>
+              <PasswordInput
+                id="currentPassword"
+                autoComplete="current-password"
+                aria-invalid={!!errors.currentPassword}
+                {...form.register("currentPassword")}
               />
+              <FieldError errors={[errors.currentPassword]} />
+            </Field>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field data-invalid={!!errors.newPassword}>
+                <FieldLabel htmlFor="newPassword">New password</FieldLabel>
+                <PasswordInput
+                  id="newPassword"
+                  autoComplete="new-password"
+                  aria-invalid={!!errors.newPassword}
+                  {...form.register("newPassword")}
+                />
+                <FieldError errors={[errors.newPassword]} />
+              </Field>
+
+              <Field data-invalid={!!errors.confirmPassword}>
+                <FieldLabel htmlFor="confirmPassword">
+                  Confirm new password
+                </FieldLabel>
+                <PasswordInput
+                  id="confirmPassword"
+                  autoComplete="new-password"
+                  aria-invalid={!!errors.confirmPassword}
+                  {...form.register("confirmPassword")}
+                />
+                <FieldError errors={[errors.confirmPassword]} />
+              </Field>
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="confirmPassword">Confirm new password</Label>
-              <Input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                required
-              />
+
+            {serverError && <FieldError>{serverError}</FieldError>}
+
+            <div>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Saving…" : "Change password"}
+              </Button>
             </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <SubmitButton>Change password</SubmitButton>
-            <Status state={state} />
-          </div>
+          </FieldGroup>
         </form>
       </CardContent>
     </Card>

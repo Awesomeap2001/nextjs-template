@@ -1,71 +1,155 @@
 "use client";
 
-import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
+import * as React from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 
-import {
-  adminLogin,
-  bootstrapAdmin,
-  type AdminActionState,
-} from "@/actions/admin";
+import { adminLogin, bootstrapAdmin } from "@/actions/admin";
 import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-
-function SubmitButton({ bootstrap }: { bootstrap: boolean }) {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" size="lg" className="w-full" disabled={pending}>
-      {pending
-        ? "Please wait…"
-        : bootstrap
-          ? "Create admin & continue"
-          : "Sign in"}
-    </Button>
-  );
-}
+import { PasswordInput } from "@/components/ui/password-input";
+import {
+  adminLoginSchema,
+  newAdminSchema,
+  type AdminLoginInput,
+  type NewAdminInput,
+} from "@/validations/admin";
 
 export function AdminLoginForm({ bootstrap }: { bootstrap: boolean }) {
-  const [state, formAction] = useActionState<AdminActionState, FormData>(
-    bootstrap ? bootstrapAdmin : adminLogin,
-    {},
-  );
+  return bootstrap ? <BootstrapForm /> : <LoginForm />;
+}
+
+function LoginForm() {
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const form = useForm<AdminLoginInput>({
+    resolver: zodResolver(adminLoginSchema),
+    defaultValues: { email: "", password: "" },
+  });
+  const { errors, isSubmitting } = form.formState;
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setServerError(null);
+    const result = await adminLogin(values);
+    if (result?.error) setServerError(result.error);
+  });
 
   return (
     <form
-      action={formAction}
-      className="bg-card grid gap-4 rounded-xl border p-6"
+      onSubmit={onSubmit}
+      noValidate
+      className="bg-card rounded-xl border p-6"
     >
-      {bootstrap ? (
-        <div className="grid gap-2">
-          <Label htmlFor="name">Name</Label>
-          <Input id="name" name="name" autoComplete="name" required />
-        </div>
-      ) : null}
-      <div className="grid gap-2">
-        <Label htmlFor="email">Email</Label>
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="password">Password</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete={bootstrap ? "new-password" : "current-password"}
-          required
-        />
-      </div>
-      {state.error ? (
-        <p className="text-destructive text-sm">{state.error}</p>
-      ) : null}
-      <SubmitButton bootstrap={bootstrap} />
+      <FieldGroup>
+        <Field data-invalid={!!errors.email}>
+          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            aria-invalid={!!errors.email}
+            {...form.register("email")}
+          />
+          <FieldError errors={[errors.email]} />
+        </Field>
+
+        <Field data-invalid={!!errors.password}>
+          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <PasswordInput
+            id="password"
+            autoComplete="current-password"
+            aria-invalid={!!errors.password}
+            {...form.register("password")}
+          />
+          <FieldError errors={[errors.password]} />
+        </Field>
+
+        {serverError && <FieldError>{serverError}</FieldError>}
+
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? "Please wait…" : "Sign in"}
+        </Button>
+      </FieldGroup>
+    </form>
+  );
+}
+
+function BootstrapForm() {
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const form = useForm<NewAdminInput>({
+    resolver: zodResolver(newAdminSchema),
+    defaultValues: { name: "", email: "", password: "" },
+  });
+  const { errors, isSubmitting } = form.formState;
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setServerError(null);
+    const result = await bootstrapAdmin(values);
+    if (result?.error) setServerError(result.error);
+  });
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className="bg-card rounded-xl border p-6"
+    >
+      <FieldGroup>
+        <Field data-invalid={!!errors.name}>
+          <FieldLabel htmlFor="name">Name</FieldLabel>
+          <Input
+            id="name"
+            autoComplete="name"
+            aria-invalid={!!errors.name}
+            {...form.register("name")}
+          />
+          <FieldError errors={[errors.name]} />
+        </Field>
+
+        <Field data-invalid={!!errors.email}>
+          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            aria-invalid={!!errors.email}
+            {...form.register("email")}
+          />
+          <FieldError errors={[errors.email]} />
+        </Field>
+
+        <Field data-invalid={!!errors.password}>
+          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <PasswordInput
+            id="password"
+            autoComplete="new-password"
+            aria-invalid={!!errors.password}
+            {...form.register("password")}
+          />
+          <FieldError errors={[errors.password]} />
+        </Field>
+
+        {serverError && <FieldError>{serverError}</FieldError>}
+
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? "Please wait…" : "Create admin & continue"}
+        </Button>
+      </FieldGroup>
     </form>
   );
 }

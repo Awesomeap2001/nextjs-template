@@ -1,6 +1,5 @@
 import { type Metadata } from "next";
 
-import { requireAdmin } from "@/server/auth/admin";
 import { UsersTable } from "./users-table";
 
 export const metadata: Metadata = {
@@ -8,10 +7,9 @@ export const metadata: Metadata = {
   description: "Browse and manage registered users.",
 };
 
-export default async function AdminUsersPage() {
-  // Server gate (defense in depth alongside `proxy.ts`). The table itself
-  // fetches client-side via TanStack Query against `/api/admin/users`.
-  await requireAdmin();
-
+export default function AdminUsersPage() {
+  // Auth is gated by `proxy.ts` + the `(panel)` layout's `requireAdmin()`.
+  // The table itself fetches client-side via TanStack Query against
+  // `/api/admin/users`, which does its own session check.
   return <UsersTable />;
 }

@@ -13,9 +13,32 @@ import { env } from "@/lib/env";
  * lookups live elsewhere.
  */
 
-const secret = new TextEncoder().encode(
-  env.AUTH_SECRET ?? "development-admin-secret-change-me",
-);
+let cachedSecret: Uint8Array | null = null;
+
+/**
+ * Resolve the signing secret lazily (first sign/verify, not module load) so
+ * builds without runtime secrets still compile. Production REFUSES to run on
+ * the known development fallback — env validation enforces this too, but
+ * `SKIP_ENV_VALIDATION=1` (common in Docker builds) bypasses it, and a known
+ * secret means anyone can forge an admin session.
+ */
+function getSecret(): Uint8Array {
+  if (cachedSecret) return cachedSecret;
+  const raw = env.AUTH_SECRET;
+  if (!raw) {
+    if (env.NODE_ENV === "production") {
+      throw new Error(
+        "AUTH_SECRET must be set in production — refusing to sign/verify admin sessions with the development fallback secret.",
+      );
+    }
+    cachedSecret = new TextEncoder().encode(
+      "development-admin-secret-change-me",
+    );
+    return cachedSecret;
+  }
+  cachedSecret = new TextEncoder().encode(raw);
+  return cachedSecret;
+}
 
 export interface AdminTokenPayload {
   id: string;
@@ -31,14 +54,17 @@ export async function signAdminToken(
     .setSubject(payload.id)
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(secret);
+    .sign(getSecret());
 }
 
 export async function verifyAdminToken(
   token: string,
 ): Promise<AdminTokenPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, secret);
+    // Pin the algorithm — never trust the one the token itself claims.
+    const { payload } = await jwtVerify(token, getSecret(), {
+      algorithms: ["HS256"],
+    });
     if (!payload.sub || typeof payload.email !== "string") return null;
     return {
       id: payload.sub,

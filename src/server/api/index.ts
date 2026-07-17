@@ -1,4 +1,4 @@
 /** API infrastructure for route handlers. Import from `@/server/api`. */
 export { apiSuccess, apiError, type ApiResponse } from "./response";
 export { ApiError, HttpError } from "./errors";
-export { withErrorHandler } from "./handler";
+export { withAdminHandler, withErrorHandler } from "./handler";

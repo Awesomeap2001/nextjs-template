@@ -15,6 +15,8 @@ import {
 import {
   changePasswordSchema,
   updateProfileSchema,
+  type ChangePasswordInput,
+  type UpdateProfileInput,
 } from "@/validations/profile";
 
 export interface ProfileActionState {
@@ -24,13 +26,12 @@ export interface ProfileActionState {
 
 /** Update the signed-in user's display name. */
 export async function updateProfile(
-  _prev: ProfileActionState,
-  formData: FormData,
+  input: UpdateProfileInput,
 ): Promise<ProfileActionState> {
   const session = await auth();
   if (!session?.user) return { error: "You are not signed in." };
 
-  const parsed = updateProfileSchema.safeParse({ name: formData.get("name") });
+  const parsed = updateProfileSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
@@ -45,17 +46,12 @@ export async function updateProfile(
 
 /** Change the signed-in user's password (credentials accounts only). */
 export async function changePassword(
-  _prev: ProfileActionState,
-  formData: FormData,
+  input: ChangePasswordInput,
 ): Promise<ProfileActionState> {
   const session = await auth();
   if (!session?.user) return { error: "You are not signed in." };
 
-  const parsed = changePasswordSchema.safeParse({
-    currentPassword: formData.get("currentPassword"),
-    newPassword: formData.get("newPassword"),
-    confirmPassword: formData.get("confirmPassword"),
-  });
+  const parsed = changePasswordSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }

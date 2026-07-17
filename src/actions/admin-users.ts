@@ -1,0 +1,102 @@
+"use server";
+
+import { logger } from "@/lib/logger";
+import { requireAdmin } from "@/server/auth/admin";
+import {
+  adminUpdateUser as adminUpdateUserRecord,
+  createUser,
+  getUserById,
+  isUserEmailTaken,
+  setUserEmailVerified,
+  softDeleteUser,
+} from "@/services/user";
+import {
+  adminCreateUserSchema,
+  adminUpdateUserSchema,
+  type AdminCreateUserInput,
+  type AdminUpdateUserInput,
+} from "@/validations/admin";
+
+// Called via useMutation (not useActionState) — typed input, no FormData.
+export interface AdminUserActionState {
+  error?: string;
+  success?: string;
+}
+
+export async function adminCreateUser(
+  input: AdminCreateUserInput,
+): Promise<AdminUserActionState> {
+  await requireAdmin();
+
+  const parsed = adminCreateUserSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  if (await isUserEmailTaken(parsed.data.email)) {
+    return { error: "A user with that email already exists" };
+  }
+
+  // Admin vouches for the address — no verification flow needed.
+  const user = await createUser({ ...parsed.data, emailVerified: true });
+  logger.info("Admin created user", { userId: user?.id });
+  return { success: `User "${parsed.data.email}" created` };
+}
+
+export async function adminUpdateUser(
+  input: AdminUpdateUserInput,
+): Promise<AdminUserActionState> {
+  await requireAdmin();
+
+  const parsed = adminUpdateUserSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  const user = await getUserById(parsed.data.id);
+  if (!user) return { error: "User not found" };
+
+  if (await isUserEmailTaken(parsed.data.email, parsed.data.id)) {
+    return { error: "A user with that email already exists" };
+  }
+
+  // Blank password = keep the current one.
+  let password: string | undefined;
+  if (parsed.data.password) password = parsed.data.password;
+
+  await adminUpdateUserRecord(parsed.data.id, {
+    name: parsed.data.name,
+    email: parsed.data.email,
+    password,
+  });
+  return { success: "User updated" };
+}
+
+// Soft delete — row stays (email reserved), user hidden and can't sign in.
+export async function adminDeleteUser(
+  id: string,
+): Promise<AdminUserActionState> {
+  const admin = await requireAdmin();
+
+  const user = await getUserById(id);
+  if (!user) return { error: "User not found" };
+
+  await softDeleteUser(id);
+  logger.info("Admin soft-deleted user", { adminId: admin.id, userId: id });
+  return { success: `User "${user.email}" deleted` };
+}
+
+export async function adminSetUserVerified(
+  id: string,
+  verified: boolean,
+): Promise<AdminUserActionState> {
+  await requireAdmin();
+
+  const user = await getUserById(id);
+  if (!user) return { error: "User not found" };
+
+  await setUserEmailVerified(id, verified);
+  return {
+    success: verified ? "User marked as verified" : "User marked as unverified",
+  };
+}

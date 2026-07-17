@@ -1,37 +1,48 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
-import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 
-import {
-  resetPassword,
-  type PasswordResetActionState,
-} from "@/actions/password-reset";
+import { resetPassword } from "@/actions/password-reset";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { PasswordInput } from "@/components/ui/password-input";
 import { ROUTES } from "@/constants";
-
-function SubmitButton() {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" size="lg" className="w-full" disabled={pending}>
-      {pending ? "Resetting…" : "Reset password"}
-    </Button>
-  );
-}
+import {
+  resetPasswordFormSchema,
+  type ResetPasswordFormInput,
+} from "@/validations/auth";
 
 export function ResetPasswordForm({ token }: { token: string }) {
-  const [state, formAction] = useActionState<
-    PasswordResetActionState,
-    FormData
-  >(resetPassword, {});
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const [success, setSuccess] = React.useState<string | null>(null);
+  const form = useForm<ResetPasswordFormInput>({
+    resolver: zodResolver(resetPasswordFormSchema),
+    defaultValues: { password: "", confirmPassword: "" },
+  });
+  const { errors, isSubmitting } = form.formState;
 
-  if (state.success) {
+  const onSubmit = form.handleSubmit(async (values) => {
+    setServerError(null);
+    const result = await resetPassword({ ...values, token });
+    if (result.error) {
+      setServerError(result.error);
+    } else {
+      setSuccess(result.success ?? null);
+    }
+  });
+
+  if (success) {
     return (
       <div className="bg-card grid gap-4 rounded-xl border p-6 text-center">
-        <p className="text-sm text-emerald-600">{state.success}</p>
+        <p className="text-sm text-emerald-600">{success}</p>
         <Button asChild size="lg" className="w-full">
           <Link href={ROUTES.signIn}>Go to sign in</Link>
         </Button>
@@ -41,34 +52,46 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   return (
     <form
-      action={formAction}
-      className="bg-card grid gap-4 rounded-xl border p-6"
+      onSubmit={onSubmit}
+      noValidate
+      className="bg-card rounded-xl border p-6"
     >
-      <input type="hidden" name="token" value={token} />
-      <div className="grid gap-2">
-        <Label htmlFor="password">New password</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="confirmPassword">Confirm new password</Label>
-        <Input
-          id="confirmPassword"
-          name="confirmPassword"
-          type="password"
-          autoComplete="new-password"
-          required
-        />
-      </div>
-      {state.error ? (
-        <p className="text-destructive text-sm">{state.error}</p>
-      ) : null}
-      <SubmitButton />
+      <FieldGroup>
+        <Field data-invalid={!!errors.password}>
+          <FieldLabel htmlFor="password">New password</FieldLabel>
+          <PasswordInput
+            id="password"
+            autoComplete="new-password"
+            aria-invalid={!!errors.password}
+            {...form.register("password")}
+          />
+          <FieldError errors={[errors.password]} />
+        </Field>
+
+        <Field data-invalid={!!errors.confirmPassword}>
+          <FieldLabel htmlFor="confirmPassword">
+            Confirm new password
+          </FieldLabel>
+          <PasswordInput
+            id="confirmPassword"
+            autoComplete="new-password"
+            aria-invalid={!!errors.confirmPassword}
+            {...form.register("confirmPassword")}
+          />
+          <FieldError errors={[errors.confirmPassword]} />
+        </Field>
+
+        {serverError && <FieldError>{serverError}</FieldError>}
+
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? "Resetting…" : "Reset password"}
+        </Button>
+      </FieldGroup>
     </form>
   );
 }

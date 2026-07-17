@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
-import { useFormStatus } from "react-dom";
+import * as React from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { changeAdminPassword, type AdminActionState } from "@/actions/admin";
+import { changeAdminPassword } from "@/actions/admin";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,76 +16,93 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/password-input";
+import {
+  changeAdminPasswordSchema,
+  type ChangeAdminPasswordInput,
+} from "@/validations/admin";
 
-function SubmitButton() {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" disabled={pending}>
-      {pending ? "Saving…" : "Change password"}
-    </Button>
-  );
-}
+// Lives in its own component so it mounts fresh with `DialogContent` per open.
+function ChangePasswordForm({ onDone }: { onDone: () => void }) {
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const form = useForm<ChangeAdminPasswordInput>({
+    resolver: zodResolver(changeAdminPasswordSchema),
+    defaultValues: {
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
+  });
+  const { errors, isSubmitting } = form.formState;
 
-/**
- * The form itself. Lives in its own component so it mounts/unmounts with
- * `DialogContent` — that resets `useActionState` (and any stale error) every
- * time the dialog is reopened.
- */
-function ChangePasswordFields({ onDone }: { onDone: () => void }) {
-  const [state, formAction] = useActionState<AdminActionState, FormData>(
-    changeAdminPassword,
-    {},
-  );
-
-  useEffect(() => {
-    if (state.success) {
-      toast.success(state.success);
+  const onSubmit = form.handleSubmit(async (values) => {
+    setServerError(null);
+    const result = await changeAdminPassword(values);
+    if (result.error) {
+      setServerError(result.error);
+    } else {
+      toast.success(result.success ?? "Password changed");
       onDone();
     }
-  }, [state.success, onDone]);
+  });
 
   return (
-    <form action={formAction} className="grid gap-4">
-      <div className="grid gap-2">
-        <Label htmlFor="currentPassword">Current password</Label>
-        <PasswordInput
-          id="currentPassword"
-          name="currentPassword"
-          autoComplete="current-password"
-          required
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="newPassword">New password</Label>
-        <PasswordInput
-          id="newPassword"
-          name="newPassword"
-          autoComplete="new-password"
-          required
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="confirmPassword">Confirm new password</Label>
-        <PasswordInput
-          id="confirmPassword"
-          name="confirmPassword"
-          autoComplete="new-password"
-          required
-        />
-      </div>
+    <form onSubmit={onSubmit} noValidate>
+      <FieldGroup>
+        <Field data-invalid={!!errors.currentPassword}>
+          <FieldLabel htmlFor="currentPassword">Current password</FieldLabel>
+          <PasswordInput
+            id="currentPassword"
+            autoComplete="current-password"
+            aria-invalid={!!errors.currentPassword}
+            {...form.register("currentPassword")}
+          />
+          <FieldError errors={[errors.currentPassword]} />
+        </Field>
 
-      {state.error && <p className="text-destructive text-sm">{state.error}</p>}
+        <Field data-invalid={!!errors.newPassword}>
+          <FieldLabel htmlFor="newPassword">New password</FieldLabel>
+          <PasswordInput
+            id="newPassword"
+            autoComplete="new-password"
+            aria-invalid={!!errors.newPassword}
+            {...form.register("newPassword")}
+          />
+          <FieldError errors={[errors.newPassword]} />
+        </Field>
 
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button type="button" variant="outline">
-            Cancel
+        <Field data-invalid={!!errors.confirmPassword}>
+          <FieldLabel htmlFor="confirmPassword">
+            Confirm new password
+          </FieldLabel>
+          <PasswordInput
+            id="confirmPassword"
+            autoComplete="new-password"
+            aria-invalid={!!errors.confirmPassword}
+            {...form.register("confirmPassword")}
+          />
+          <FieldError errors={[errors.confirmPassword]} />
+        </Field>
+
+        {serverError && <FieldError>{serverError}</FieldError>}
+
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              Cancel
+            </Button>
+          </DialogClose>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Saving…" : "Change password"}
           </Button>
-        </DialogClose>
-        <SubmitButton />
-      </DialogFooter>
+        </DialogFooter>
+      </FieldGroup>
     </form>
   );
 }
@@ -111,7 +129,7 @@ export function AdminChangePasswordDialog({
             characters).
           </DialogDescription>
         </DialogHeader>
-        <ChangePasswordFields onDone={() => onOpenChange(false)} />
+        <ChangePasswordForm onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );

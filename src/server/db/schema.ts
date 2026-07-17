@@ -45,16 +45,18 @@ export const users = createTable("user", (d) => ({
     .$defaultFn(() => uuidv7()),
   name: d.varchar({ length: 255 }),
   email: d.varchar({ length: 255 }).notNull().unique(),
-  emailVerified: d
-    .timestamp({
-      mode: "date",
-      withTimezone: true,
-    })
-    .$defaultFn(() => /* @__PURE__ */ new Date()),
+  // Null until the email is actually verified (OAuth providers set it via the
+  // adapter; an admin can set it manually). Do NOT default it — a fresh
+  // credentials sign-up hasn't proven the address.
+  emailVerified: d.timestamp({
+    mode: "date",
+    withTimezone: true,
+  }),
   image: d.varchar({ length: 255 }),
-  // Set when the user signs up with email + password (credentials provider).
-  // Null for users created purely through an OAuth provider.
   passwordHash: d.varchar({ length: 255 }),
+  createdAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+  updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+  deletedAt: d.timestamp({ withTimezone: true }),
 }));
 
 /**

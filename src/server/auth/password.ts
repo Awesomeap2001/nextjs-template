@@ -26,3 +26,16 @@ export function verifyPassword(password: string, stored: string): boolean {
     timingSafeEqual(hashBuffer, testBuffer)
   );
 }
+
+/**
+ * Hash of a random throwaway password, computed once at startup. Verified
+ * against when an account does NOT exist, so login takes the same time
+ * whether the email is registered or not — otherwise the fast "no such user"
+ * path leaks account existence through response timing.
+ */
+const DUMMY_HASH = hashPassword(randomBytes(32).toString("hex"));
+
+/** Burn the same CPU as a real check; always "fails". */
+export function fakePasswordCheck(password: string): void {
+  verifyPassword(password, DUMMY_HASH);
+}

@@ -4,9 +4,11 @@ import { ADMIN_COOKIE } from "@/constants";
 import { verifyAdminToken } from "@/server/auth/admin-token";
 
 /**
- * Gate every `/admin/*` request. `/admin/login` is public so admins can
- * authenticate. The admin layout re-checks the session server-side too — this
- * is defense in depth, not the only gate.
+ * Gate every `/admin/*` page and `/api/admin/*` API request. `/admin/login`
+ * is public so admins can authenticate. This is an OPTIMISTIC check (fast
+ * redirects/401s, light `jose` verify, no DB) — the real security boundary
+ * is the per-entry-point checks: the `(panel)` layout, server actions, and
+ * `withAdminHandler` on API routes all re-verify against the database.
  *
  * This is Next.js's `proxy` convention (the renamed `middleware`, since Next
  * 16). It runs on the Node.js runtime before the route is handled.
@@ -20,6 +22,14 @@ export async function proxy(req: NextRequest) {
   const session = token ? await verifyAdminToken(token) : null;
 
   if (!session) {
+    // API calls get a JSON 401 envelope — a client fetch can't follow a
+    // redirect to an HTML login page.
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized", data: null },
+        { status: 401 },
+      );
+    }
     const loginUrl = new URL("/admin/login", req.url);
     return NextResponse.redirect(loginUrl);
   }
@@ -28,5 +38,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin/:path*", "/api/admin/:path*"],
 };

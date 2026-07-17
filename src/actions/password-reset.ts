@@ -1,13 +1,20 @@
 "use server";
 
 import { APP_URL, ROUTES } from "@/constants";
+import { logger } from "@/lib/logger";
+import { allowAuthAttempt, RATE_LIMIT_MESSAGE } from "@/server/rate-limit";
 import { sendPasswordResetEmail } from "@/services/email";
 import {
   consumePasswordResetToken,
   createPasswordResetToken,
 } from "@/services/password-reset";
 import { getUserByEmail, updateUserPassword } from "@/services/user";
-import { forgotPasswordSchema, resetPasswordSchema } from "@/validations/auth";
+import {
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  type ForgotPasswordInput,
+  type ResetPasswordInput,
+} from "@/validations/auth";
 
 export interface PasswordResetActionState {
   error?: string;
@@ -16,14 +23,17 @@ export interface PasswordResetActionState {
 
 /** Step 1: email a reset link. Response never reveals whether the email exists. */
 export async function requestPasswordReset(
-  _prev: PasswordResetActionState,
-  formData: FormData,
+  input: ForgotPasswordInput,
 ): Promise<PasswordResetActionState> {
-  const parsed = forgotPasswordSchema.safeParse({
-    email: formData.get("email"),
-  });
+  const parsed = forgotPasswordSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  // Limit reset requests per email/IP — otherwise this endpoint is a free
+  // email-spam cannon aimed at any address the attacker types in.
+  if (!(await allowAuthAttempt("password-reset", parsed.data.email))) {
+    return { error: RATE_LIMIT_MESSAGE };
   }
 
   const user = await getUserByEmail(parsed.data.email);
@@ -37,7 +47,7 @@ export async function requestPasswordReset(
         resetUrl,
       });
     } catch (err) {
-      console.error("[email] password-reset email failed", err);
+      logger.warn("Password-reset email failed", err);
     }
   }
 
@@ -48,16 +58,18 @@ export async function requestPasswordReset(
 
 /** Step 2: validate the token and set the new password. */
 export async function resetPassword(
-  _prev: PasswordResetActionState,
-  formData: FormData,
+  input: ResetPasswordInput,
 ): Promise<PasswordResetActionState> {
-  const parsed = resetPasswordSchema.safeParse({
-    token: formData.get("token"),
-    password: formData.get("password"),
-    confirmPassword: formData.get("confirmPassword"),
-  });
+  const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  // Keyed by token, not email: slows down brute-forcing token values.
+  if (
+    !(await allowAuthAttempt("reset-confirm", parsed.data.token.slice(0, 16)))
+  ) {
+    return { error: RATE_LIMIT_MESSAGE };
   }
 
   const userId = await consumePasswordResetToken(parsed.data.token);

@@ -20,6 +20,9 @@ export const metadata: Metadata = {
 
 export default async function AdminsPage() {
   const current = await requireAdmin();
+  // Creating/deleting admins is superadmin-only; the actions enforce this
+  // server-side too — hiding the controls is just honest UI.
+  const isSuperAdmin = current.role === "superadmin";
 
   const rows = await listAdmins();
 
@@ -32,7 +35,7 @@ export default async function AdminsPage() {
         </p>
       </div>
 
-      <CreateAdminForm />
+      {isSuperAdmin && <CreateAdminForm />}
 
       <div className="rounded-xl border">
         <Table>
@@ -59,9 +62,9 @@ export default async function AdminsPage() {
                 <TableCell className="text-right">
                   {row.id === current.id ? (
                     <span className="text-muted-foreground text-xs">You</span>
-                  ) : (
+                  ) : isSuperAdmin ? (
                     <DeleteAdminButton id={row.id} email={row.email} />
-                  )}
+                  ) : null}
                 </TableCell>
               </TableRow>
             ))}

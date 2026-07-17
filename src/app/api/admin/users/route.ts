@@ -1,20 +1,16 @@
 import { type NextRequest } from "next/server";
 
-import { getAdminSession } from "@/server/auth/admin";
 import { listUsers } from "@/services/user";
 import { listUsersQuerySchema } from "@/validations/admin";
-import { apiSuccess, HttpError, withErrorHandler } from "@/server/api";
+import { apiSuccess, HttpError, withAdminHandler } from "@/server/api";
 
 /**
- * HTTP entry point for the client-side admin users table (TanStack Query fetches
- * this). Guards itself — `proxy.ts` only gates `/admin/*`, not `/api`. Wrapped in
- * `withErrorHandler` so thrown `HttpError`s become standard envelopes and any
- * unexpected error is logged + returned as a 500.
+ * HTTP entry point for the client-side admin users table (TanStack Query
+ * fetches this). `withAdminHandler` = error boundary + admin session check
+ * (the route still guards itself — the proxy's `/api/admin` check is only
+ * defense in depth).
  */
-export const GET = withErrorHandler(async (req: NextRequest) => {
-  const admin = await getAdminSession();
-  if (!admin) throw HttpError.unauthorized();
-
+export const GET = withAdminHandler(async (req: NextRequest) => {
   const parsed = listUsersQuerySchema.safeParse(
     Object.fromEntries(req.nextUrl.searchParams),
   );

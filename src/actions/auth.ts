@@ -3,10 +3,17 @@
 import { AuthError } from "next-auth";
 
 import { ROUTES } from "@/constants";
+import { logger } from "@/lib/logger";
 import { sendWelcomeEmail } from "@/services/email";
 import { signIn, signOut } from "@/server/auth";
+import { allowAuthAttempt, RATE_LIMIT_MESSAGE } from "@/server/rate-limit";
 import { createUser, getUserByEmail } from "@/services/user";
-import { signUpSchema } from "@/validations/auth";
+import {
+  signInSchema,
+  signUpSchema,
+  type SignInInput,
+  type SignUpInput,
+} from "@/validations/auth";
 
 export interface AuthActionState {
   error?: string;
@@ -14,20 +21,18 @@ export interface AuthActionState {
 
 /** Create a user with email + password, then sign them in. */
 export async function registerUser(
-  _prev: AuthActionState,
-  formData: FormData,
+  input: SignUpInput,
 ): Promise<AuthActionState> {
-  const parsed = signUpSchema.safeParse({
-    name: formData.get("name"),
-    email: formData.get("email"),
-    password: formData.get("password"),
-    confirmPassword: formData.get("confirmPassword"),
-  });
+  const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
   const { name, email, password } = parsed.data;
+
+  if (!(await allowAuthAttempt("signup", email))) {
+    return { error: RATE_LIMIT_MESSAGE };
+  }
 
   const existing = await getUserByEmail(email);
   if (existing) {
@@ -40,7 +45,7 @@ export async function registerUser(
   try {
     await sendWelcomeEmail(email, name);
   } catch (err) {
-    console.error("[email] welcome email failed", err);
+    logger.warn("Welcome email failed", err);
   }
 
   try {
@@ -57,13 +62,21 @@ export async function registerUser(
 
 /** Sign in an existing user with email + password. */
 export async function authenticate(
-  _prev: AuthActionState,
-  formData: FormData,
+  input: SignInInput,
 ): Promise<AuthActionState> {
+  const parsed = signInSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "Invalid email or password" };
+  }
+
+  if (!(await allowAuthAttempt("signin", parsed.data.email))) {
+    return { error: RATE_LIMIT_MESSAGE };
+  }
+
   try {
     await signIn("credentials", {
-      email: formData.get("email"),
-      password: formData.get("password"),
+      email: parsed.data.email,
+      password: parsed.data.password,
       redirectTo: ROUTES.home,
     });
   } catch (error) {

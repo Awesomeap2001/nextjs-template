@@ -2,7 +2,9 @@ import { type NextRequest } from "next/server";
 import { ZodError } from "zod";
 
 import { logger } from "@/lib/logger";
-import { ApiError } from "./errors";
+import { getAdminSession } from "@/server/auth/admin";
+import { type AdminTokenPayload } from "@/server/auth/admin-token";
+import { ApiError, HttpError } from "./errors";
 import { apiError } from "./response";
 
 type RouteHandler<Ctx = unknown> = (
@@ -48,4 +50,32 @@ export function withErrorHandler<Ctx = unknown>(
       return apiError("Internal server error", 500);
     }
   };
+}
+
+type AdminRouteHandler<Ctx = unknown> = (
+  req: NextRequest,
+  ctx: Ctx,
+  admin: AdminTokenPayload,
+) => Response | Promise<Response>;
+
+/**
+ * `withErrorHandler` + admin session check — the equivalent of an Express
+ * `isAdmin` router middleware. Use it for EVERY route under `/api/admin/**`
+ * so an auth check can't be forgotten; the handler receives the verified
+ * session as its third argument.
+ *
+ * ```ts
+ * export const GET = withAdminHandler(async (req, _ctx, admin) => {
+ *   return apiSuccess(await someService());
+ * });
+ * ```
+ */
+export function withAdminHandler<Ctx = unknown>(
+  handler: AdminRouteHandler<Ctx>,
+): RouteHandler<Ctx> {
+  return withErrorHandler<Ctx>(async (req, ctx) => {
+    const admin = await getAdminSession();
+    if (!admin) throw HttpError.unauthorized();
+    return handler(req, ctx, admin);
+  });
 }

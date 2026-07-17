@@ -9,7 +9,8 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { requireAdmin } from "@/server/auth/admin";
 import { signAdminToken } from "@/server/auth/admin-token";
-import { verifyPassword } from "@/server/auth/password";
+import { fakePasswordCheck, verifyPassword } from "@/server/auth/password";
+import { allowAuthAttempt, RATE_LIMIT_MESSAGE } from "@/server/rate-limit";
 import {
   anyAdminExists,
   createAdmin as createAdminRecord,
@@ -22,6 +23,9 @@ import {
   adminLoginSchema,
   changeAdminPasswordSchema,
   newAdminSchema,
+  type AdminLoginInput,
+  type ChangeAdminPasswordInput,
+  type NewAdminInput,
 } from "@/validations/admin";
 
 export interface AdminActionState {
@@ -46,19 +50,25 @@ async function setAdminCookie(admin: {
 
 /** Sign in an admin against the separate `admins` table. */
 export async function adminLogin(
-  _prev: AdminActionState,
-  formData: FormData,
+  input: AdminLoginInput,
 ): Promise<AdminActionState> {
-  const parsed = adminLoginSchema.safeParse({
-    email: formData.get("email"),
-    password: formData.get("password"),
-  });
+  const parsed = adminLoginSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
+  if (!(await allowAuthAttempt("admin-login", parsed.data.email))) {
+    logger.warn("Admin login rate limited", { email: parsed.data.email });
+    return { error: RATE_LIMIT_MESSAGE };
+  }
+
   const admin = await getAdminByEmail(parsed.data.email);
-  if (!admin || !verifyPassword(parsed.data.password, admin.passwordHash)) {
+  if (!admin) {
+    // Equalize timing with the real-verify path (no email enumeration).
+    fakePasswordCheck(parsed.data.password);
+    return { error: "Invalid email or password" };
+  }
+  if (!verifyPassword(parsed.data.password, admin.passwordHash)) {
     return { error: "Invalid email or password" };
   }
 
@@ -71,18 +81,13 @@ export async function adminLogin(
  * so it can't be abused to self-promote once the panel is set up.
  */
 export async function bootstrapAdmin(
-  _prev: AdminActionState,
-  formData: FormData,
+  input: NewAdminInput,
 ): Promise<AdminActionState> {
   if (await anyAdminExists()) {
     return { error: "An admin already exists. Please sign in." };
   }
 
-  const parsed = newAdminSchema.safeParse({
-    name: formData.get("name"),
-    email: formData.get("email"),
-    password: formData.get("password"),
-  });
+  const parsed = newAdminSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
@@ -99,18 +104,16 @@ export async function adminLogout() {
   redirect(ROUTES.adminLogin);
 }
 
-/** Create another admin (requires an authenticated admin). */
+/** Create another admin (superadmin only). */
 export async function createAdmin(
-  _prev: AdminActionState,
-  formData: FormData,
+  input: NewAdminInput,
 ): Promise<AdminActionState> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (session.role !== "superadmin") {
+    return { error: "Only a superadmin can create admins" };
+  }
 
-  const parsed = newAdminSchema.safeParse({
-    name: formData.get("name"),
-    email: formData.get("email"),
-    password: formData.get("password"),
-  });
+  const parsed = newAdminSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
@@ -130,16 +133,11 @@ export async function createAdmin(
  * valid — it carries `{ id, email, role }`, nothing derived from the password.
  */
 export async function changeAdminPassword(
-  _prev: AdminActionState,
-  formData: FormData,
+  input: ChangeAdminPasswordInput,
 ): Promise<AdminActionState> {
   const session = await requireAdmin();
 
-  const parsed = changeAdminPasswordSchema.safeParse({
-    currentPassword: formData.get("currentPassword"),
-    newPassword: formData.get("newPassword"),
-    confirmPassword: formData.get("confirmPassword"),
-  });
+  const parsed = changeAdminPasswordSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
@@ -162,6 +160,16 @@ export async function changeAdminPassword(
 
 export async function deleteAdmin(formData: FormData) {
   const current = await requireAdmin();
+
+  // Deleting admins is a superadmin-only power (the UI hides the button for
+  // plain admins; this is the server-side enforcement).
+  if (current.role !== "superadmin") {
+    logger.warn("Non-superadmin attempted admin deletion", {
+      adminId: current.id,
+    });
+    return;
+  }
+
   const raw = formData.get("id");
   const id = typeof raw === "string" ? raw : "";
   if (!id) return;

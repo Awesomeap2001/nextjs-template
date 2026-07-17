@@ -1,14 +1,12 @@
 "use client";
 
+import * as React from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Trash2Icon } from "lucide-react";
-import { useActionState, useEffect, useRef } from "react";
-import { useFormStatus } from "react-dom";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 
-import {
-  createAdmin,
-  deleteAdmin,
-  type AdminActionState,
-} from "@/actions/admin";
+import { createAdmin, deleteAdmin } from "@/actions/admin";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,28 +26,34 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-
-function CreateSubmit() {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" disabled={pending}>
-      {pending ? "Creating…" : "Create admin"}
-    </Button>
-  );
-}
+import { PasswordInput } from "@/components/ui/password-input";
+import { newAdminSchema, type NewAdminInput } from "@/validations/admin";
 
 export function CreateAdminForm() {
-  const [state, formAction] = useActionState<AdminActionState, FormData>(
-    createAdmin,
-    {},
-  );
-  const formRef = useRef<HTMLFormElement>(null);
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const form = useForm<NewAdminInput>({
+    resolver: zodResolver(newAdminSchema),
+    defaultValues: { name: "", email: "", password: "" },
+  });
+  const { errors, isSubmitting } = form.formState;
 
-  useEffect(() => {
-    if (state.success) formRef.current?.reset();
-  }, [state.success]);
+  const onSubmit = form.handleSubmit(async (values) => {
+    setServerError(null);
+    const result = await createAdmin(values);
+    if (result.error) {
+      setServerError(result.error);
+    } else {
+      toast.success(result.success ?? "Admin created");
+      form.reset();
+    }
+  });
 
   return (
     <Card>
@@ -61,32 +65,50 @@ export function CreateAdminForm() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form
-          ref={formRef}
-          action={formAction}
-          className="grid gap-4 sm:grid-cols-3"
-        >
-          <div className="grid gap-2">
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" name="name" required />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" name="email" type="email" required />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="password">Password</Label>
-            <Input id="password" name="password" type="password" required />
-          </div>
-          <div className="flex items-center gap-3 sm:col-span-3">
-            <CreateSubmit />
-            {state.error ? (
-              <span className="text-destructive text-sm">{state.error}</span>
-            ) : null}
-            {state.success ? (
-              <span className="text-sm text-emerald-600">{state.success}</span>
-            ) : null}
-          </div>
+        <form onSubmit={onSubmit} noValidate>
+          <FieldGroup>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field data-invalid={!!errors.name}>
+                <FieldLabel htmlFor="admin-name">Name</FieldLabel>
+                <Input
+                  id="admin-name"
+                  aria-invalid={!!errors.name}
+                  {...form.register("name")}
+                />
+                <FieldError errors={[errors.name]} />
+              </Field>
+
+              <Field data-invalid={!!errors.email}>
+                <FieldLabel htmlFor="admin-email">Email</FieldLabel>
+                <Input
+                  id="admin-email"
+                  type="email"
+                  aria-invalid={!!errors.email}
+                  {...form.register("email")}
+                />
+                <FieldError errors={[errors.email]} />
+              </Field>
+
+              <Field data-invalid={!!errors.password}>
+                <FieldLabel htmlFor="admin-password">Password</FieldLabel>
+                <PasswordInput
+                  id="admin-password"
+                  autoComplete="new-password"
+                  aria-invalid={!!errors.password}
+                  {...form.register("password")}
+                />
+                <FieldError errors={[errors.password]} />
+              </Field>
+            </div>
+
+            {serverError && <FieldError>{serverError}</FieldError>}
+
+            <div>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Creating…" : "Create admin"}
+              </Button>
+            </div>
+          </FieldGroup>
         </form>
       </CardContent>
     </Card>

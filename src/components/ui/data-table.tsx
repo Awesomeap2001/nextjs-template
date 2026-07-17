@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export type SortDirection = "asc" | "desc" | null;
@@ -93,6 +94,33 @@ export function DataTable<TData extends Record<string, unknown>>({
   emptyMessage = "No results.",
   className,
 }: DataTableProps<TData>) {
+  // Sticky-column separators only make sense while the table can scroll —
+  // otherwise nothing ever slides underneath and the border is just noise.
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const [isScrollable, setIsScrollable] = React.useState(false);
+
+  React.useEffect(() => {
+    const viewport = scrollRef.current?.querySelector<HTMLElement>(
+      '[data-slot="scroll-area-viewport"]',
+    );
+    if (!viewport) return;
+    // RO fires once on observe, so no sync initial measure needed.
+    const observer = new ResizeObserver(() => {
+      setIsScrollable(viewport.scrollWidth > viewport.clientWidth);
+    });
+    observer.observe(viewport);
+    if (viewport.firstElementChild)
+      observer.observe(viewport.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+
+  const stickySeparator = {
+    right:
+      isScrollable && "border-l shadow-[inset_1px_0_0_0_hsl(var(--border))]",
+    left:
+      isScrollable && "border-r shadow-[inset_-1px_0_0_0_hsl(var(--border))]",
+  };
+
   // Create column objects for header rendering
   const createColumn = (columnDef: ColumnDef<TData>): Column<TData> => {
     return {
@@ -181,8 +209,10 @@ export function DataTable<TData extends Record<string, unknown>>({
   return (
     <div className={cn("w-full space-y-4", className)}>
       {/* Table */}
-      <div className="rounded-md border">
-        <div className="relative w-full overflow-x-auto">
+      <div ref={scrollRef} className="rounded-md border">
+        {/* The inner table-container must not scroll itself, or the
+            ScrollArea viewport never overflows and its scrollbar stays dead. */}
+        <ScrollArea className="w-full **:data-[slot=table-container]:overflow-visible">
           <Table>
             <TableHeader>
               <TableRow className="bg-secondary">
@@ -191,9 +221,15 @@ export function DataTable<TData extends Record<string, unknown>>({
                     key={column.id}
                     className={cn(
                       column.sticky === "right" &&
-                        "bg-secondary sticky right-0 z-10 border-l shadow-[inset_1px_0_0_0_hsl(var(--border))]",
+                        cn(
+                          "bg-secondary sticky right-0 z-10",
+                          stickySeparator.right,
+                        ),
                       column.sticky === "left" &&
-                        "bg-secondary sticky left-0 z-10 border-r shadow-[inset_-1px_0_0_0_hsl(var(--border))]",
+                        cn(
+                          "bg-secondary sticky left-0 z-10",
+                          stickySeparator.left,
+                        ),
                     )}
                     style={
                       column.sticky === "right" && column.stickyOffset
@@ -218,9 +254,15 @@ export function DataTable<TData extends Record<string, unknown>>({
                         key={column.id}
                         className={cn(
                           column.sticky === "right" &&
-                            "bg-background sticky right-0 z-10 border-l shadow-[inset_1px_0_0_0_hsl(var(--border))]",
+                            cn(
+                              "bg-background sticky right-0 z-10",
+                              stickySeparator.right,
+                            ),
                           column.sticky === "left" &&
-                            "bg-background sticky left-0 z-10 border-r shadow-[inset_-1px_0_0_0_hsl(var(--border))]",
+                            cn(
+                              "bg-background sticky left-0 z-10",
+                              stickySeparator.left,
+                            ),
                         )}
                         style={
                           column.sticky === "right" && column.stickyOffset
@@ -258,12 +300,23 @@ export function DataTable<TData extends Record<string, unknown>>({
                           key={column.id}
                           className={cn(
                             column.sticky === "right" &&
-                              "bg-background sticky right-0 z-10",
+                              cn(
+                                "bg-background sticky right-0 z-10",
+                                stickySeparator.right,
+                              ),
                             column.sticky === "left" &&
-                              "bg-background sticky left-0 z-10",
-                            column.stickyOffset &&
-                              `right-[${column.stickyOffset}]`,
+                              cn(
+                                "bg-background sticky left-0 z-10",
+                                stickySeparator.left,
+                              ),
                           )}
+                          style={
+                            column.sticky === "right" && column.stickyOffset
+                              ? { right: column.stickyOffset }
+                              : column.sticky === "left" && column.stickyOffset
+                                ? { left: column.stickyOffset }
+                                : undefined
+                          }
                         >
                           {column.cell
                             ? column.cell({ row, value })
@@ -276,7 +329,8 @@ export function DataTable<TData extends Record<string, unknown>>({
               )}
             </TableBody>
           </Table>
-        </div>
+          <ScrollBar orientation="horizontal" />
+        </ScrollArea>
       </div>
 
       {/* Pagination */}

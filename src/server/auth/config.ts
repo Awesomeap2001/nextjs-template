@@ -12,7 +12,7 @@ import {
 } from "@/server/db/schema";
 import { getUserByEmail } from "@/services/user";
 import { credentialsSchema } from "@/validations/auth";
-import { verifyPassword } from "./password";
+import { fakePasswordCheck, verifyPassword } from "./password";
 
 /**
  * Module augmentation for `next-auth` types. Allows us to add custom properties to the `session`
@@ -54,7 +54,11 @@ export const authConfig = {
 
         const { email, password } = parsed.data;
         const user = await getUserByEmail(email);
-        if (!user?.passwordHash) return null;
+        if (!user?.passwordHash) {
+          // Equalize timing with the real-verify path (no email enumeration).
+          fakePasswordCheck(password);
+          return null;
+        }
         if (!verifyPassword(password, user.passwordHash)) return null;
 
         return {
