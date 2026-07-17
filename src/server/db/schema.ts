@@ -144,6 +144,33 @@ export const verificationTokens = createTable(
 );
 
 /**
+ * Messages from the public contact form. `userId` is set when the sender was
+ * signed in and survives user deletion (set null) so history stays intact.
+ * Status: new → read → resolved (admin triage).
+ */
+export const contactMessages = createTable(
+  "contact_message",
+  (d) => ({
+    id: d
+      .uuid()
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    userId: d.uuid().references(() => users.id, { onDelete: "set null" }),
+    name: d.varchar({ length: 255 }).notNull(),
+    email: d.varchar({ length: 255 }).notNull(),
+    subject: d.varchar({ length: 255 }).notNull(),
+    message: d.text().notNull(),
+    status: d.varchar({ length: 20 }).notNull().default("new"),
+    createdAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+  }),
+  (t) => [
+    index("contact_status_idx").on(t.status),
+    index("contact_user_id_idx").on(t.userId),
+  ],
+);
+
+/**
  * Single-use password-reset tokens. We store only a HASH of the token (the raw
  * token goes in the emailed link), so a DB leak can't be used to reset
  * passwords. Rows are deleted on use and cascade when the user is removed.
