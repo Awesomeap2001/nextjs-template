@@ -79,6 +79,44 @@ export const adminUpdateUserSchema = z.object({
 /** Client-side form variant (`id` comes from the row, not a field). */
 export const adminEditUserFormSchema = adminUpdateUserSchema.omit({ id: true });
 
+export const adminRoleSchema = z.enum(["admin", "superadmin"]);
+
+/** Query params for the admins listing (`GET /api/admin/admins`). */
+export const listAdminsQuerySchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().positive().max(100).default(10),
+  sort: z.enum(["name", "email", "role", "createdAt", "updatedAt"]).nullish(),
+  direction: z.enum(["asc", "desc"]).nullish(),
+  search: z.string().trim().max(255).optional(),
+  role: adminRoleSchema.nullish(),
+});
+
+/** "Add admin" dialog — create-admin with an explicit role. */
+export const adminCreateAdminSchema = newAdminSchema.extend({
+  role: adminRoleSchema,
+});
+
+/** "Edit admin" dialog action input — blank password keeps the current one. */
+export const adminUpdateAdminSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().trim().min(1, "Name is required").max(255),
+  email: z.string().email("Enter a valid email"),
+  role: adminRoleSchema,
+  password: z
+    .literal("")
+    .or(
+      z
+        .string()
+        .min(8, "Password must be at least 8 characters")
+        .max(128, "Password is too long"),
+    ),
+});
+
+/** Client-side form variant (`id` comes from the row, not a field). */
+export const adminEditAdminFormSchema = adminUpdateAdminSchema.omit({
+  id: true,
+});
+
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 export type NewAdminInput = z.infer<typeof newAdminSchema>;
 export type ChangeAdminPasswordInput = z.infer<
@@ -87,3 +125,7 @@ export type ChangeAdminPasswordInput = z.infer<
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 export type AdminCreateUserInput = z.infer<typeof adminCreateUserSchema>;
 export type AdminUpdateUserInput = z.infer<typeof adminUpdateUserSchema>;
+export type AdminRole = z.infer<typeof adminRoleSchema>;
+export type ListAdminsQuery = z.infer<typeof listAdminsQuerySchema>;
+export type AdminCreateAdminInput = z.infer<typeof adminCreateAdminSchema>;
+export type AdminUpdateAdminInput = z.infer<typeof adminUpdateAdminSchema>;

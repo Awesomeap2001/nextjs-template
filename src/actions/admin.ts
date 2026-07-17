@@ -1,7 +1,6 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { ADMIN_COOKIE, ADMIN_SESSION_MAX_AGE, ROUTES } from "@/constants";
@@ -17,13 +16,19 @@ import {
   deleteAdminById,
   getAdminByEmail,
   getAdminById,
+  isAdminEmailTaken,
+  updateAdmin as updateAdminRecord,
   updateAdminPassword,
 } from "@/services/admin";
 import {
+  adminCreateAdminSchema,
   adminLoginSchema,
+  adminUpdateAdminSchema,
   changeAdminPasswordSchema,
   newAdminSchema,
+  type AdminCreateAdminInput,
   type AdminLoginInput,
+  type AdminUpdateAdminInput,
   type ChangeAdminPasswordInput,
   type NewAdminInput,
 } from "@/validations/admin";
@@ -106,25 +111,62 @@ export async function adminLogout() {
 
 /** Create another admin (superadmin only). */
 export async function createAdmin(
-  input: NewAdminInput,
+  input: AdminCreateAdminInput,
 ): Promise<AdminActionState> {
   const session = await requireAdmin();
   if (session.role !== "superadmin") {
     return { error: "Only a superadmin can create admins" };
   }
 
-  const parsed = newAdminSchema.safeParse(input);
+  const parsed = adminCreateAdminSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  const existing = await getAdminByEmail(parsed.data.email);
-  if (existing) return { error: "An admin with that email already exists" };
+  if (await isAdminEmailTaken(parsed.data.email)) {
+    return { error: "An admin with that email already exists" };
+  }
 
   await createAdminRecord(parsed.data);
-
-  revalidatePath("/admin/admins");
   return { success: `Admin "${parsed.data.email}" created` };
+}
+
+/** Update an admin (superadmin only). Blank password keeps the current one. */
+export async function updateAdmin(
+  input: AdminUpdateAdminInput,
+): Promise<AdminActionState> {
+  const session = await requireAdmin();
+  if (session.role !== "superadmin") {
+    return { error: "Only a superadmin can update admins" };
+  }
+
+  const parsed = adminUpdateAdminSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  const target = await getAdminById(parsed.data.id);
+  if (!target) return { error: "Admin not found" };
+
+  // Demoting yourself could lock the panel out of superadmins entirely.
+  if (parsed.data.id === session.id && parsed.data.role !== session.role) {
+    return { error: "You cannot change your own role" };
+  }
+
+  if (await isAdminEmailTaken(parsed.data.email, parsed.data.id)) {
+    return { error: "An admin with that email already exists" };
+  }
+
+  let password: string | undefined;
+  if (parsed.data.password) password = parsed.data.password;
+
+  await updateAdminRecord(parsed.data.id, {
+    name: parsed.data.name,
+    email: parsed.data.email,
+    role: parsed.data.role,
+    password,
+  });
+  return { success: "Admin updated" };
 }
 
 /**
@@ -158,25 +200,24 @@ export async function changeAdminPassword(
   return { success: "Password changed" };
 }
 
-export async function deleteAdmin(formData: FormData) {
+export async function deleteAdmin(id: string): Promise<AdminActionState> {
   const current = await requireAdmin();
 
-  // Deleting admins is a superadmin-only power (the UI hides the button for
-  // plain admins; this is the server-side enforcement).
   if (current.role !== "superadmin") {
     logger.warn("Non-superadmin attempted admin deletion", {
       adminId: current.id,
     });
-    return;
+    return { error: "Only a superadmin can delete admins" };
   }
 
-  const raw = formData.get("id");
-  const id = typeof raw === "string" ? raw : "";
-  if (!id) return;
+  if (id === current.id) {
+    return { error: "You cannot delete your own account" };
+  }
 
-  // Don't let an admin delete their own account.
-  if (id === current.id) return;
+  const target = await getAdminById(id);
+  if (!target) return { error: "Admin not found" };
 
   await deleteAdminById(id);
-  revalidatePath("/admin/admins");
+  logger.info("Admin deleted", { adminId: current.id, deletedId: id });
+  return { success: `Admin "${target.email}" deleted` };
 }

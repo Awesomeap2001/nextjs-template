@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, ne, or } from "drizzle-orm";
 
 import { hashPassword } from "@/server/auth/password";
 import { db } from "@/server/db";
@@ -31,18 +31,97 @@ export async function anyAdminExists() {
   return rows.length > 0;
 }
 
-/** All admins, newest first — for the manage-admins table. */
-export function listAdmins() {
-  return db
-    .select({
-      id: admins.id,
-      name: admins.name,
-      email: admins.email,
-      role: admins.role,
-      createdAt: admins.createdAt,
-    })
+const SORTABLE_ADMIN_COLUMNS = {
+  name: admins.name,
+  email: admins.email,
+  role: admins.role,
+  createdAt: admins.createdAt,
+  updatedAt: admins.updatedAt,
+} as const;
+
+export type AdminSortColumn = keyof typeof SORTABLE_ADMIN_COLUMNS;
+
+export interface ListAdminsParams {
+  page: number;
+  pageSize: number;
+  sort?: AdminSortColumn | null;
+  direction?: "asc" | "desc" | null;
+  search?: string;
+  role?: string | null;
+}
+
+/** Paginated admins listing for the manage-admins table. */
+export async function listAdmins(params: ListAdminsParams) {
+  const { page, pageSize, sort, direction, search, role } = params;
+
+  const conditions = [];
+  if (search) {
+    conditions.push(
+      or(
+        ilike(admins.name, `%${search}%`),
+        ilike(admins.email, `%${search}%`),
+      )!,
+    );
+  }
+  if (role) conditions.push(eq(admins.role, role));
+  const where = conditions.length ? and(...conditions) : undefined;
+
+  const sortColumn = sort ? SORTABLE_ADMIN_COLUMNS[sort] : null;
+  const orderBy =
+    sortColumn && direction
+      ? direction === "asc"
+        ? asc(sortColumn)
+        : desc(sortColumn)
+      : desc(admins.id);
+
+  const [rows, totals] = await Promise.all([
+    db
+      .select({
+        id: admins.id,
+        name: admins.name,
+        email: admins.email,
+        role: admins.role,
+        createdAt: admins.createdAt,
+        updatedAt: admins.updatedAt,
+      })
+      .from(admins)
+      .where(where)
+      .orderBy(orderBy)
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db.select({ value: count() }).from(admins).where(where),
+  ]);
+
+  return { rows, totalCount: totals[0]?.value ?? 0 };
+}
+
+export async function isAdminEmailTaken(email: string, excludeId?: string) {
+  const rows = await db
+    .select({ id: admins.id })
     .from(admins)
-    .orderBy(desc(admins.createdAt));
+    .where(
+      excludeId
+        ? and(eq(admins.email, email), ne(admins.id, excludeId))
+        : eq(admins.email, email),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** Admin edit: name, email, role, and optionally a new password. */
+export async function updateAdmin(
+  id: string,
+  input: { name: string; email: string; role: string; password?: string },
+) {
+  await db
+    .update(admins)
+    .set({
+      name: input.name,
+      email: input.email,
+      role: input.role,
+      ...(input.password ? { passwordHash: hashPassword(input.password) } : {}),
+    })
+    .where(eq(admins.id, id));
 }
 
 export async function createAdmin(input: {
