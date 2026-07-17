@@ -7,6 +7,7 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   Trash2Icon,
+  VenetianMaskIcon,
 } from "lucide-react";
 
 import { type ColumnDef } from "@/components/ui/data-table";
@@ -32,6 +33,8 @@ export interface UserRowActions {
   onEdit: (user: AdminUserRow) => void;
   onDelete: (user: AdminUserRow) => void;
   onToggleVerified: (user: AdminUserRow) => void;
+  /** Superadmin only — omit to hide the menu item. */
+  onImpersonate?: (user: AdminUserRow) => void | Promise<void>;
 }
 
 // Factory (not a const) — the actions column needs the table's handlers.
@@ -119,6 +122,12 @@ export function getColumns(actions: UserRowActions): ColumnDef<AdminUserRow>[] {
                 {row.emailVerified ? <BadgeXIcon /> : <BadgeCheckIcon />}
                 {row.emailVerified ? "Mark unverified" : "Mark verified"}
               </DropdownMenuItem>
+              {actions.onImpersonate && (
+                <DropdownMenuItem onClick={() => actions.onImpersonate?.(row)}>
+                  <VenetianMaskIcon />
+                  Impersonate
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"

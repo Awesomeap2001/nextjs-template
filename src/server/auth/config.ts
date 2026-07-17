@@ -24,6 +24,8 @@ declare module "next-auth" {
   interface Session extends DefaultSession {
     user: {
       id: string;
+      /** Admin id when this session was minted by admin impersonation. */
+      impersonatedBy?: string;
       // ...other properties
       // role: UserRole;
     } & DefaultSession["user"];
@@ -33,6 +35,12 @@ declare module "next-auth" {
   //   // ...other properties
   //   // role: UserRole;
   // }
+}
+
+declare module "next-auth/jwt" {
+  interface JWT {
+    impersonatedBy?: string;
+  }
 }
 
 /**
@@ -100,9 +108,20 @@ export const authConfig = {
       }
       return token;
     },
-    // Expose the user id on the session for the client/server.
+    // Expose the user id (and the impersonation marker, when present) on the
+    // session for the client/server.
     session: ({ session, token }) => {
       if (token.sub) session.user.id = token.sub;
+      if (token.impersonatedBy) {
+        session.user.impersonatedBy = token.impersonatedBy;
+        // Surface the real token expiry (30 min) instead of the default
+        // session maxAge, so the overlay countdown is truthful.
+        if (token.exp) {
+          session.expires = new Date(
+            token.exp * 1000,
+          ).toISOString() as typeof session.expires;
+        }
+      }
       return session;
     },
   },

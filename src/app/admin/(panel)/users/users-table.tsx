@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { useDebounce } from "@/hooks/use-debounce";
+import { impersonateUser } from "@/actions/impersonation";
 
 import { getColumns } from "./columns";
 import { UserFormDialog } from "./user-form-dialog";
@@ -129,7 +130,7 @@ function tableReducer(state: TableState, action: TableAction): TableState {
   }
 }
 
-export function UsersTable() {
+export function UsersTable({ canImpersonate }: { canImpersonate: boolean }) {
   // State inits from the URL once; after that the URL just mirrors the reducer.
   const searchParams = useSearchParams();
   const [table, dispatch] = React.useReducer(
@@ -190,9 +191,16 @@ export function UsersTable() {
               onError: (err) => toast.error(err.message),
             },
           ),
+        onImpersonate: canImpersonate
+          ? async (user) => {
+              // On success the action redirects; only errors come back.
+              const result = await impersonateUser(user.id);
+              if (result?.error) toast.error(result.error);
+            }
+          : undefined,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [canImpersonate],
   );
 
   return (

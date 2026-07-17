@@ -50,6 +50,9 @@ export async function changePassword(
 ): Promise<ProfileActionState> {
   const session = await auth();
   if (!session?.user) return { error: "You are not signed in." };
+  if (session.user.impersonatedBy) {
+    return { error: "Not available while impersonating this user." };
+  }
 
   const parsed = changePasswordSchema.safeParse(input);
   if (!parsed.success) {
@@ -72,6 +75,8 @@ export async function changePassword(
 export async function deleteAccount(): Promise<void> {
   const session = await auth();
   if (!session?.user) redirect(ROUTES.signIn);
+  // Impersonation is view-as, not act-as — never destructive.
+  if (session.user.impersonatedBy) redirect(ROUTES.profile);
 
   await deleteUser(session.user.id);
   await signOut({ redirectTo: ROUTES.home });

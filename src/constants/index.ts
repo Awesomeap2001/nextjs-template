@@ -19,6 +19,13 @@ export const ADMIN_SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 /** Default role assigned to a newly created admin. */
 export const DEFAULT_ADMIN_ROLE = "admin";
 
+/**
+ * Impersonated user-session lifetime, in seconds (30 min). Kept short on
+ * purpose: JWT sessions can't be revoked server-side, so expiry is the only
+ * kill switch.
+ */
+export const IMPERSONATION_MAX_AGE = 60 * 30;
+
 /** App route paths, centralized so links/redirects never drift. */
 export const ROUTES = {
   home: "/",
@@ -28,6 +35,7 @@ export const ROUTES = {
   resetPassword: "/reset-password",
   profile: "/profile",
   admin: "/admin",
+  adminUsers: "/admin/users",
   adminLogin: "/admin/login",
   adminForgotPassword: "/admin/forgot-password",
   adminResetPassword: "/admin/reset-password",

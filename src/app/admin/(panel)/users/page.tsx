@@ -1,5 +1,6 @@
 import { type Metadata } from "next";
 
+import { requireAdmin } from "@/server/auth/admin";
 import { UsersTable } from "./users-table";
 
 export const metadata: Metadata = {
@@ -7,6 +8,7 @@ export const metadata: Metadata = {
   description: "Browse and manage registered users.",
 };
 
-export default function AdminUsersPage() {
-  return <UsersTable />;
+export default async function AdminUsersPage() {
+  const admin = await requireAdmin();
+  return <UsersTable canImpersonate={admin.role === "superadmin"} />;
 }
