@@ -45,7 +45,7 @@ export default function RootLayout({
       className={cn(geist.variable, "font-sans", inter.variable)}
       suppressHydrationWarning
     >
-      <body>
+      <body suppressHydrationWarning>
         <AppProviders>{children}</AppProviders>
       </body>
     </html>
