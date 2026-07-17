@@ -1,10 +1,12 @@
 "use client";
 
-import * as React from "react";
+import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 
 import { adminLogin, bootstrapAdmin } from "@/actions/admin";
+import { ROUTES } from "@/constants";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -26,7 +28,6 @@ export function AdminLoginForm({ bootstrap }: { bootstrap: boolean }) {
 }
 
 function LoginForm() {
-  const [serverError, setServerError] = React.useState<string | null>(null);
   const form = useForm<AdminLoginInput>({
     resolver: zodResolver(adminLoginSchema),
     defaultValues: { email: "", password: "" },
@@ -34,9 +35,8 @@ function LoginForm() {
   const { errors, isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async (values) => {
-    setServerError(null);
     const result = await adminLogin(values);
-    if (result?.error) setServerError(result.error);
+    if (result?.error) toast.error(result.error);
   });
 
   return (
@@ -59,7 +59,15 @@ function LoginForm() {
         </Field>
 
         <Field data-invalid={!!errors.password}>
-          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <div className="flex items-center justify-between">
+            <FieldLabel htmlFor="password">Password</FieldLabel>
+            <Link
+              href={ROUTES.adminForgotPassword}
+              className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
           <PasswordInput
             id="password"
             autoComplete="current-password"
@@ -68,8 +76,6 @@ function LoginForm() {
           />
           <FieldError errors={[errors.password]} />
         </Field>
-
-        {serverError && <FieldError>{serverError}</FieldError>}
 
         <Button
           type="submit"
@@ -85,7 +91,6 @@ function LoginForm() {
 }
 
 function BootstrapForm() {
-  const [serverError, setServerError] = React.useState<string | null>(null);
   const form = useForm<NewAdminInput>({
     resolver: zodResolver(newAdminSchema),
     defaultValues: { name: "", email: "", password: "" },
@@ -93,9 +98,8 @@ function BootstrapForm() {
   const { errors, isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async (values) => {
-    setServerError(null);
     const result = await bootstrapAdmin(values);
-    if (result?.error) setServerError(result.error);
+    if (result?.error) toast.error(result.error);
   });
 
   return (
@@ -138,8 +142,6 @@ function BootstrapForm() {
           />
           <FieldError errors={[errors.password]} />
         </Field>
-
-        {serverError && <FieldError>{serverError}</FieldError>}
 
         <Button
           type="submit"

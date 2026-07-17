@@ -13,10 +13,17 @@ import { verifyAdminToken } from "@/server/auth/admin-token";
  * This is Next.js's `proxy` convention (the renamed `middleware`, since Next
  * 16). It runs on the Node.js runtime before the route is handled.
  */
+// Admin routes reachable without a session (login + password recovery).
+const PUBLIC_ADMIN_PATHS = new Set([
+  "/admin/login",
+  "/admin/forgot-password",
+  "/admin/reset-password",
+]);
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  if (pathname === "/admin/login") return NextResponse.next();
+  if (PUBLIC_ADMIN_PATHS.has(pathname)) return NextResponse.next();
 
   const token = req.cookies.get(ADMIN_COOKIE)?.value;
   const session = token ? await verifyAdminToken(token) : null;
