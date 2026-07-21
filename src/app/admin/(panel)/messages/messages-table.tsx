@@ -157,7 +157,7 @@ export function MessagesTable() {
   const [deletingMessage, setDeletingMessage] =
     React.useState<ContactMessageRow | null>(null);
 
-  const { data, isLoading } = useMessages({
+  const { data, isLoading, isFetching } = useMessages({
     page: table.page,
     pageSize: table.pageSize,
     sort: table.sorting.columnId,
@@ -226,6 +226,7 @@ export function MessagesTable() {
         sorting={table.sorting}
         onSortingChange={(sorting) => dispatch({ type: "setSorting", sorting })}
         isLoading={isLoading}
+        isFetching={isFetching}
         emptyMessage="No messages found."
       />
 

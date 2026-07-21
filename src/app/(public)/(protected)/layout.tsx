@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 
-import { SiteShell } from "@/components/layout/site-shell";
 import { ROUTES } from "@/constants";
 import { auth } from "@/server/auth";
 
 /**
  * Gate for all authenticated **user** pages. Any route placed under
- * `(protected)/` inherits this check — no per-page guard needed.
+ * `(protected)/` inherits this check — no per-page guard needed. The parent
+ * `(public)` layout owns the `SiteShell`; this one only gates.
  *
  * Gating happens here (a server component) rather than in `proxy.ts` to keep
  * the proxy bundle light — the user `auth` instance pulls in the Drizzle
@@ -19,5 +19,5 @@ export default async function ProtectedLayout({
   const session = await auth();
   if (!session?.user) redirect(ROUTES.signIn);
 
-  return <SiteShell>{children}</SiteShell>;
+  return <>{children}</>;
 }

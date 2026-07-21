@@ -18,7 +18,7 @@ export async function ImpersonationFrame({
   if (!session?.user.impersonatedBy) return <>{children}</>;
 
   return (
-    <div className="flex h-dvh flex-col bg-amber-500 p-1.5 sm:p-2 [--shell-min-h:100%]">
+    <div className="flex h-dvh flex-col bg-amber-500 p-1.5 [--shell-min-h:100%] sm:p-2">
       <div className="bg-background min-h-0 flex-1 overflow-y-auto rounded-xl shadow-2xl">
         {children}
       </div>

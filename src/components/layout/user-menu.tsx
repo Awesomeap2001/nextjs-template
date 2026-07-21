@@ -30,8 +30,8 @@ export function UserMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="h-auto gap-2 px-2 py-1.5">
-          <Avatar className="size-8 rounded-lg">
-            <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
+          <Avatar className="size-8">
+            <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
           <div className="hidden text-left text-sm leading-tight sm:grid">
             <span className="truncate font-medium">{display}</span>

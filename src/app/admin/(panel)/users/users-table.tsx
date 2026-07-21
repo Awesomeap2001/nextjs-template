@@ -163,7 +163,7 @@ export function UsersTable({ canImpersonate }: { canImpersonate: boolean }) {
     null,
   );
 
-  const { data, isLoading } = useUsers({
+  const { data, isLoading, isFetching } = useUsers({
     page: table.page,
     pageSize: table.pageSize,
     sort: table.sorting.columnId,
@@ -264,6 +264,7 @@ export function UsersTable({ canImpersonate }: { canImpersonate: boolean }) {
         sorting={table.sorting}
         onSortingChange={(sorting) => dispatch({ type: "setSorting", sorting })}
         isLoading={isLoading}
+        isFetching={isFetching}
         emptyMessage="No users found."
       />
 

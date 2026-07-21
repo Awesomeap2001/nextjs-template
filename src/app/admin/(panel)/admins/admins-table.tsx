@@ -166,7 +166,7 @@ export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
     null,
   );
 
-  const { data, isLoading } = useAdmins({
+  const { data, isLoading, isFetching } = useAdmins({
     page: table.page,
     pageSize: table.pageSize,
     sort: table.sorting.columnId,
@@ -251,6 +251,7 @@ export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
         sorting={table.sorting}
         onSortingChange={(sorting) => dispatch({ type: "setSorting", sorting })}
         isLoading={isLoading}
+        isFetching={isFetching}
         emptyMessage="No admins found."
       />
 

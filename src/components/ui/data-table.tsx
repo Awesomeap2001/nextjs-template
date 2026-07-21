@@ -72,6 +72,7 @@ export interface DataTableProps<TData> {
   onFiltersChange?: (filters: Record<string, string>) => void;
   // Loading and empty states
   isLoading?: boolean;
+  isFetching?: boolean;
   isEmpty?: boolean;
   emptyMessage?: string;
   className?: string;
@@ -90,6 +91,7 @@ export function DataTable<TData extends Record<string, unknown>>({
   filters = {},
   onFiltersChange,
   isLoading = false,
+  isFetching = false,
   isEmpty,
   emptyMessage = "No results.",
   className,
@@ -244,7 +246,14 @@ export function DataTable<TData extends Record<string, unknown>>({
                 ))}
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody
+              className={cn(
+                "transition-opacity",
+                isFetching &&
+                  !isLoading &&
+                  "pointer-events-none opacity-50 select-none",
+              )}
+            >
               {isLoading ? (
                 // Loading skeleton rows
                 Array.from({ length: pageSize }).map((_, index) => (
