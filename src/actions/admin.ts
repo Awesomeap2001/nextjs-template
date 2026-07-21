@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import {
+  ADMIN_2FA_COOKIE,
+  ADMIN_2FA_PENDING_MAX_AGE,
   ADMIN_COOKIE,
   ADMIN_SESSION_MAX_AGE,
   APP_URL,
@@ -16,35 +18,53 @@ import {
   createAdminSession,
   deleteAdminSession,
   deleteAdminSessions,
+  getAdminSessionById,
 } from "@/services/admin-session";
 import {
   consumeAdminPasswordResetToken,
   createAdminPasswordResetToken,
 } from "@/services/password-reset";
 import { getAdminSession, requireAdmin } from "@/server/auth/admin";
-import { signAdminToken } from "@/server/auth/admin-token";
+import {
+  signAdminPendingToken,
+  signAdminToken,
+  verifyAdminPendingToken,
+} from "@/server/auth/admin-token";
 import { fakePasswordCheck, verifyPassword } from "@/server/auth/password";
+import {
+  generateTotpSecret,
+  totpKeyUri,
+  verifyTotpCode,
+} from "@/server/auth/totp";
+import { decryptSecret, encryptSecret } from "@/server/crypto";
 import { allowAuthAttempt, RATE_LIMIT_MESSAGE } from "@/server/rate-limit";
 import {
   anyAdminExists,
+  clearAdminTotp,
   createAdmin as createAdminRecord,
   deleteAdminById,
+  enableAdminTotp,
   getAdminByEmail,
   getAdminById,
   isAdminEmailTaken,
+  setAdminTotpSecret,
   updateAdmin as updateAdminRecord,
   updateAdminPassword,
 } from "@/services/admin";
 import {
   adminCreateAdminSchema,
   adminLoginSchema,
+  adminTotpCodeSchema,
   adminUpdateAdminSchema,
   changeAdminPasswordSchema,
+  disableAdminTotpSchema,
   newAdminSchema,
   type AdminCreateAdminInput,
   type AdminLoginInput,
+  type AdminTotpCodeInput,
   type AdminUpdateAdminInput,
   type ChangeAdminPasswordInput,
+  type DisableAdminTotpInput,
   type NewAdminInput,
 } from "@/validations/admin";
 import {
@@ -57,6 +77,8 @@ import {
 export interface AdminActionState {
   error?: string;
   success?: string;
+  /** Password accepted, but a TOTP code is required to finish signing in. */
+  requiresTotp?: boolean;
 }
 
 /** Create a DB session for the admin and issue the cookie pointing at it. */
@@ -101,6 +123,58 @@ export async function adminLogin(
     return { error: "Invalid email or password" };
   }
 
+  // 2FA: password alone doesn't get a session — park a short-lived pending
+  // token and ask for the authenticator code.
+  if (admin.totpSecret && admin.totpEnabledAt) {
+    const pending = await signAdminPendingToken(admin.id);
+    (await cookies()).set(ADMIN_2FA_COOKIE, pending, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: env.NODE_ENV === "production",
+      path: "/",
+      maxAge: ADMIN_2FA_PENDING_MAX_AGE,
+    });
+    return { requiresTotp: true };
+  }
+
+  await startAdminSession({
+    id: admin.id,
+    email: admin.email,
+    role: admin.role,
+  });
+  redirect(ROUTES.admin);
+}
+
+/** Step 2 of a 2FA login: exchange the pending cookie + TOTP code for a session. */
+export async function adminVerifyTotp(
+  input: AdminTotpCodeInput,
+): Promise<AdminActionState> {
+  const parsed = adminTotpCodeSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  const cookieStore = await cookies();
+  const pending = cookieStore.get(ADMIN_2FA_COOKIE)?.value;
+  const adminId = pending ? await verifyAdminPendingToken(pending) : null;
+  if (!adminId) {
+    return { error: "Your sign-in expired. Please enter your password again." };
+  }
+
+  if (!(await allowAuthAttempt("admin-totp", adminId))) {
+    return { error: RATE_LIMIT_MESSAGE };
+  }
+
+  const admin = await getAdminById(adminId);
+  const secret = admin?.totpSecret ? decryptSecret(admin.totpSecret) : null;
+  if (!admin || !secret) {
+    return { error: "Two-factor authentication is not set up." };
+  }
+  if (!verifyTotpCode(secret, parsed.data.code)) {
+    return { error: "Invalid code. Try again." };
+  }
+
+  cookieStore.delete(ADMIN_2FA_COOKIE);
   await startAdminSession({
     id: admin.id,
     email: admin.email,
@@ -309,6 +383,137 @@ export async function changeAdminPassword(
   });
 
   return { success: "Password changed. Other sessions have been signed out." };
+}
+
+/**
+ * Revoke one session from the sessions page. Own sessions always; other
+ * admins' only as superadmin. The current session is refused — that's logout.
+ */
+export async function revokeAdminSession(
+  sessionId: string,
+): Promise<AdminActionState> {
+  const current = await requireAdmin();
+
+  if (sessionId === current.sessionId) {
+    return { error: "This is your current session — log out instead" };
+  }
+
+  const target = await getAdminSessionById(sessionId);
+  if (!target) return { error: "Session not found" };
+  if (target.adminId !== current.id && current.role !== "superadmin") {
+    return { error: "Only a superadmin can revoke other admins' sessions" };
+  }
+
+  await deleteAdminSession(sessionId);
+  logger.info("Admin session revoked", {
+    adminId: current.id,
+    targetAdminId: target.adminId,
+    sessionId,
+  });
+  return { success: "Session revoked" };
+}
+
+/** Revoke all of the caller's sessions except the current one. */
+export async function revokeOtherAdminSessions(): Promise<AdminActionState> {
+  const current = await requireAdmin();
+
+  await deleteAdminSessions(current.id, current.sessionId);
+  logger.info("Admin revoked their other sessions", { adminId: current.id });
+  return { success: "Signed out everywhere else" };
+}
+
+export interface TotpSetupState extends AdminActionState {
+  /** Base32 secret for manual entry into the authenticator app. */
+  secret?: string;
+  /** otpauth:// URI (QR payload) for the same secret. */
+  uri?: string;
+}
+
+/**
+ * Start 2FA setup for the signed-in admin: mint a secret and return it for
+ * enrollment. Not enabled until `confirmAdminTotpSetup` proves a valid code.
+ */
+export async function beginAdminTotpSetup(): Promise<TotpSetupState> {
+  const session = await requireAdmin();
+
+  const admin = await getAdminById(session.id);
+  if (!admin) return { error: "Admin account not found" };
+  if (admin.totpEnabledAt) {
+    return { error: "Two-factor authentication is already enabled." };
+  }
+
+  const secret = generateTotpSecret();
+  await setAdminTotpSecret(admin.id, encryptSecret(secret));
+  return { secret, uri: totpKeyUri(secret, admin.email) };
+}
+
+/** Finish 2FA setup by proving the authenticator produces valid codes. */
+export async function confirmAdminTotpSetup(
+  input: AdminTotpCodeInput,
+): Promise<AdminActionState> {
+  const session = await requireAdmin();
+
+  const parsed = adminTotpCodeSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  const admin = await getAdminById(session.id);
+  const secret = admin?.totpSecret ? decryptSecret(admin.totpSecret) : null;
+  if (!admin || !secret) return { error: "Start the 2FA setup first." };
+  if (admin.totpEnabledAt) {
+    return { error: "Two-factor authentication is already enabled." };
+  }
+  if (!verifyTotpCode(secret, parsed.data.code)) {
+    return { error: "Invalid code. Try again." };
+  }
+
+  await enableAdminTotp(admin.id);
+  logger.info("Admin 2FA enabled", { adminId: admin.id });
+  return { success: "Two-factor authentication enabled." };
+}
+
+/** Disable your own 2FA. Requires the password — a hijacked session can't. */
+export async function disableAdminTotp(
+  input: DisableAdminTotpInput,
+): Promise<AdminActionState> {
+  const session = await requireAdmin();
+
+  const parsed = disableAdminTotpSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  const admin = await getAdminById(session.id);
+  if (!admin) return { error: "Admin account not found" };
+  if (!verifyPassword(parsed.data.password, admin.passwordHash)) {
+    return { error: "Password is incorrect" };
+  }
+
+  await clearAdminTotp(admin.id);
+  logger.info("Admin 2FA disabled", { adminId: admin.id });
+  return { success: "Two-factor authentication disabled." };
+}
+
+/** Lockout recovery: a superadmin removes another admin's 2FA. */
+export async function resetAdminTotp(id: string): Promise<AdminActionState> {
+  const current = await requireAdmin();
+  if (current.role !== "superadmin") {
+    return { error: "Only a superadmin can reset 2FA" };
+  }
+  if (id === current.id) {
+    return { error: "Disable your own 2FA from the account menu" };
+  }
+
+  const target = await getAdminById(id);
+  if (!target) return { error: "Admin not found" };
+
+  await clearAdminTotp(id);
+  logger.info("Admin 2FA reset by superadmin", {
+    adminId: current.id,
+    targetId: id,
+  });
+  return { success: `Two-factor authentication reset for "${target.email}"` };
 }
 
 export async function deleteAdmin(id: string): Promise<AdminActionState> {

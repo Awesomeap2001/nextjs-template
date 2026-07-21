@@ -23,6 +23,8 @@ export const HttpError = {
   forbidden: (message = "Forbidden") => new ApiError(403, message),
   notFound: (message = "Not found") => new ApiError(404, message),
   conflict: (message = "Conflict") => new ApiError(409, message),
+  tooManyRequests: (message = "Too many requests") =>
+    new ApiError(429, message),
   unprocessable: (message = "Unprocessable entity", details?: unknown) =>
     new ApiError(422, message, details),
   internal: (message = "Internal server error") => new ApiError(500, message),

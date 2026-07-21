@@ -1,7 +1,13 @@
 "use client";
 
 import { format } from "date-fns";
-import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import {
+  MonitorSmartphoneIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
+  ShieldOffIcon,
+  Trash2Icon,
+} from "lucide-react";
 
 import { type ColumnDef } from "@/components/ui/data-table";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -28,6 +34,8 @@ export interface AdminRowActions {
   canManage: boolean;
   onEdit: (admin: AdminRow) => void;
   onDelete: (admin: AdminRow) => void;
+  onResetTotp: (admin: AdminRow) => void;
+  onSessions: (admin: AdminRow) => void;
 }
 
 export function getColumns(actions: AdminRowActions): ColumnDef<AdminRow>[] {
@@ -114,6 +122,17 @@ export function getColumns(actions: AdminRowActions): ColumnDef<AdminRow>[] {
               <DropdownMenuItem onClick={() => actions.onEdit(row)}>
                 <PencilIcon />
                 Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => actions.onSessions(row)}>
+                <MonitorSmartphoneIcon />
+                Sessions
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={row.id === actions.currentAdminId}
+                onClick={() => actions.onResetTotp(row)}
+              >
+                <ShieldOffIcon />
+                Reset 2FA
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem

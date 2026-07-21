@@ -25,6 +25,30 @@ export async function updateAdminPassword(id: string, password: string) {
     .where(eq(admins.id, id));
 }
 
+/** Store a (pre-encrypted) TOTP secret; enabling waits for code confirmation. */
+export async function setAdminTotpSecret(id: string, encryptedSecret: string) {
+  await db
+    .update(admins)
+    .set({ totpSecret: encryptedSecret, totpEnabledAt: null })
+    .where(eq(admins.id, id));
+}
+
+/** Flip 2FA on once the admin has proven their app generates valid codes. */
+export async function enableAdminTotp(id: string) {
+  await db
+    .update(admins)
+    .set({ totpEnabledAt: new Date() })
+    .where(eq(admins.id, id));
+}
+
+/** Remove 2FA entirely (self-disable or superadmin lockout recovery). */
+export async function clearAdminTotp(id: string) {
+  await db
+    .update(admins)
+    .set({ totpSecret: null, totpEnabledAt: null })
+    .where(eq(admins.id, id));
+}
+
 /** True if at least one admin row exists (used to gate bootstrap). */
 export async function anyAdminExists() {
   const rows = await db.select({ id: admins.id }).from(admins).limit(1);

@@ -1,8 +1,11 @@
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { type DefaultSession, type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Discord from "next-auth/providers/discord";
+import GitHub from "next-auth/providers/github";
+import Google from "next-auth/providers/google";
 
-import { ROUTES } from "@/constants";
+import { ROUTES, USER_SESSION_MAX_AGE } from "@/constants";
 import { db } from "@/server/db";
 import {
   accounts,
@@ -11,7 +14,13 @@ import {
   verificationTokens,
 } from "@/server/db/schema";
 import { getUserByEmail } from "@/services/user";
+import {
+  createUserSession,
+  deleteUserSession,
+  getValidUserSession,
+} from "@/services/user-session";
 import { credentialsSchema } from "@/validations/auth";
+import { isOAuthProviderEnabled } from "./oauth";
 import { fakePasswordCheck, verifyPassword } from "./password";
 
 /**
@@ -22,6 +31,8 @@ import { fakePasswordCheck, verifyPassword } from "./password";
  */
 declare module "next-auth" {
   interface Session extends DefaultSession {
+    /** Server-side session token (`sessions` row) backing this JWT. */
+    sessionId?: string;
     user: {
       id: string;
       /** Admin id when this session was minted by admin impersonation. */
@@ -30,18 +41,24 @@ declare module "next-auth" {
       // role: UserRole;
     } & DefaultSession["user"];
   }
-
-  // interface User {
-  //   // ...other properties
-  //   // role: UserRole;
-  // }
 }
 
 declare module "next-auth/jwt" {
   interface JWT {
     impersonatedBy?: string;
+    /** Points at a `sessions` row — the row is the source of truth. */
+    sid?: string;
+    /** Unix seconds of the last successful row check (trust-window anchor). */
+    sidCheckedAt?: number;
   }
 }
+
+/**
+ * How long (seconds) the signed JWT is trusted between `sessions`-row checks.
+ * Auth0/Clerk-style trade: ~99% fewer auth DB reads, revocation lag capped at
+ * this window. Sensitive actions re-fetch the user in the action itself.
+ */
+const SESSION_CHECK_WINDOW = 60 * 5;
 
 /**
  * Options for NextAuth.js used to configure adapters, providers, callbacks, etc.
@@ -78,11 +95,15 @@ export const authConfig = {
       },
     }),
     /**
-     * ...add more providers here (e.g. Discord, GitHub). OAuth providers will
-     * use the Drizzle adapter below to persist accounts.
-     *
-     * @see https://next-auth.js.org/providers/github
+     * OAuth providers are registered only when their env vars are set (see
+     * `oauth.ts`) — the sign-in buttons follow the same list, so an unset
+     * provider simply doesn't exist. Credentials come from the AUTH_<P>_ID /
+     * AUTH_<P>_SECRET env vars NextAuth v5 reads by default. Add a provider =
+     * add it to `oauth.ts` + this trio.
      */
+    ...(isOAuthProviderEnabled("google") ? [Google] : []),
+    ...(isOAuthProviderEnabled("github") ? [GitHub] : []),
+    ...(isOAuthProviderEnabled("discord") ? [Discord] : []),
   ],
   adapter: DrizzleAdapter(db, {
     usersTable: users,
@@ -90,28 +111,57 @@ export const authConfig = {
     sessionsTable: sessions,
     verificationTokensTable: verificationTokens,
   }),
-  // The Credentials provider requires JWT-based sessions.
-  session: { strategy: "jwt" },
+  // The Credentials provider requires JWT-based sessions. The JWT is only a
+  // signed pointer though — a `sessions` row backs it (see the jwt callback).
+  session: { strategy: "jwt", maxAge: USER_SESSION_MAX_AGE },
   pages: {
     signIn: ROUTES.signIn,
   },
+  events: {
+    // Delete the DB row, not just the cookie — a copied token dies too.
+    signOut: async (message) => {
+      if ("token" in message && message.token?.sid) {
+        await deleteUserSession(message.token.sid);
+      }
+    },
+  },
   callbacks: {
-    // Persist the user id on the token at sign-in (jwt strategy). `name`/`email`
-    // are populated by NextAuth's defaults. On `update()` (e.g. after a profile
-    // edit) refresh the mutable fields so the cookie — and anything reading
-    // `auth()` like the header — reflects the new value without re-login.
-    jwt: ({ token, user, trigger, session }) => {
-      if (user) token.sub = user.id;
+    // At sign-in: persist the user id and create the backing `sessions` row
+    // the JWT points at (`sid`). `name`/`email` are populated by NextAuth's
+    // defaults. On `update()` (e.g. after a profile edit) refresh the mutable
+    // fields so the cookie — and anything reading `auth()` like the header —
+    // reflects the new value without re-login. Every other invocation
+    // validates the row: missing/expired row (or soft-deleted user) returns
+    // `null` (= session invalid) — that's what makes password change/reset
+    // and "sign out other devices" actually revoke otherwise unrevokable JWTs.
+    jwt: async ({ token, user, trigger, session }) => {
+      const now = Math.floor(Date.now() / 1000);
+      if (user) {
+        if (!user.id) return null;
+        token.sub = user.id;
+        token.sid = await createUserSession(user.id);
+        token.sidCheckedAt = now;
+        return token;
+      }
       if (trigger === "update" && session && typeof session === "object") {
         const next = session as { user?: { name?: unknown } };
         if (typeof next.user?.name === "string") token.name = next.user.name;
       }
+      if (!token.sub || !token.sid) return null;
+      // Inside the trust window the signature alone is proof — zero DB.
+      // (RSC requests can't persist the re-armed claim; worst case they
+      // re-check until a route handler/action request writes the cookie.)
+      if ((token.sidCheckedAt ?? 0) + SESSION_CHECK_WINDOW > now) return token;
+      const userId = await getValidUserSession(token.sid);
+      if (userId !== token.sub) return null;
+      token.sidCheckedAt = now;
       return token;
     },
     // Expose the user id (and the impersonation marker, when present) on the
     // session for the client/server.
     session: ({ session, token }) => {
       if (token.sub) session.user.id = token.sub;
+      if (token.sid) session.sessionId = token.sid;
       if (token.impersonatedBy) {
         session.user.impersonatedBy = token.impersonatedBy;
         // Surface the real token expiry (30 min) instead of the default

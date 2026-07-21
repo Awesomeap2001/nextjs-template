@@ -7,6 +7,13 @@ export const APP_NAME = "Icube Template";
 export const APP_DESCRIPTION =
   "Next.js + NextAuth + Drizzle starter with email/password auth and a fully separate admin panel.";
 
+/** Short mark for the square logo tiles — first letters of APP_NAME's words. */
+export const APP_INITIALS = APP_NAME.split(/\s+/)
+  .map((word) => word[0])
+  .slice(0, 2)
+  .join("")
+  .toUpperCase();
+
 /** Public base URL — set NEXT_PUBLIC_APP_URL per deploy; localhost in dev. */
 export const APP_URL = env.NEXT_PUBLIC_APP_URL;
 
@@ -16,8 +23,24 @@ export const ADMIN_COOKIE = "admin_session";
 /** Admin session lifetime, in seconds (7 days). */
 export const ADMIN_SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 
+/** User session lifetime, in seconds (30 days) — JWT and DB row expire together. */
+export const USER_SESSION_MAX_AGE = 60 * 60 * 24 * 30;
+
+/**
+ * API access-token lifetime, in seconds (15 min). Bearer tokens for
+ * non-browser clients are verified by signature only (no DB), so this is
+ * also the maximum revocation lag for the token API.
+ */
+export const API_ACCESS_TOKEN_MAX_AGE = 60 * 15;
+
 /** Default role assigned to a newly created admin. */
 export const DEFAULT_ADMIN_ROLE = "admin";
+
+/** Cookie holding the short-lived "password ok, awaiting TOTP code" token. */
+export const ADMIN_2FA_COOKIE = "admin_2fa_pending";
+
+/** How long an admin has to enter their TOTP code after the password step. */
+export const ADMIN_2FA_PENDING_MAX_AGE = 60 * 5;
 
 /**
  * Impersonated user-session lifetime, in seconds (30 min). Kept short on
@@ -33,6 +56,7 @@ export const ROUTES = {
   signUp: "/signup",
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
+  verifyEmail: "/verify-email",
   profile: "/profile",
   admin: "/admin",
   adminUsers: "/admin/users",

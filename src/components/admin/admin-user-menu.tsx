@@ -1,10 +1,18 @@
 "use client";
 
-import { ChevronsUpDownIcon, KeyRoundIcon, LogOutIcon } from "lucide-react";
+import {
+  ChevronsUpDownIcon,
+  KeyRoundIcon,
+  LogOutIcon,
+  MonitorSmartphoneIcon,
+  ShieldCheckIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { adminLogout } from "@/actions/admin";
 import { AdminChangePasswordDialog } from "@/components/admin/admin-change-password-dialog";
+import { AdminSessionsDialog } from "@/components/admin/admin-sessions-dialog";
+import { AdminTotpDialog } from "@/components/admin/admin-totp-dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,14 +33,18 @@ export function AdminUserMenu({
   name,
   email,
   role,
+  totpEnabled,
 }: {
   name: string | null | undefined;
   email: string;
   role: string;
+  totpEnabled: boolean;
 }) {
   const display = name ?? "Admin";
   const initials = (name ?? email).slice(0, 2).toUpperCase();
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [totpOpen, setTotpOpen] = useState(false);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
 
   return (
     <>
@@ -44,8 +56,8 @@ export function AdminUserMenu({
             </Avatar>
             <div className="hidden text-left text-sm leading-tight sm:grid">
               <span className="truncate font-medium">{display}</span>
-              <span className="text-muted-foreground truncate text-xs">
-                {email}
+              <span className="text-muted-foreground truncate text-xs capitalize">
+                {role}
               </span>
             </div>
             <ChevronsUpDownIcon className="text-muted-foreground size-4" />
@@ -65,15 +77,23 @@ export function AdminUserMenu({
               <span className="text-muted-foreground truncate text-xs">
                 {email}
               </span>
-              {/* <span className="text-muted-foreground truncate text-xs capitalize">
-              {role}
-            </span> */}
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
             <KeyRoundIcon />
             Change password
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setTotpOpen(true)}>
+            <ShieldCheckIcon />
+            Two-factor auth
+            {totpEnabled && (
+              <span className="text-muted-foreground ml-auto text-xs">On</span>
+            )}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setSessionsOpen(true)}>
+            <MonitorSmartphoneIcon />
+            My sessions
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild variant="destructive">
@@ -91,6 +111,12 @@ export function AdminUserMenu({
         open={passwordOpen}
         onOpenChange={setPasswordOpen}
       />
+      <AdminTotpDialog
+        open={totpOpen}
+        onOpenChange={setTotpOpen}
+        enabled={totpEnabled}
+      />
+      <AdminSessionsDialog open={sessionsOpen} onOpenChange={setSessionsOpen} />
     </>
   );
 }

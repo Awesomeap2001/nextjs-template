@@ -12,6 +12,7 @@ import {
   updateUserName,
   updateUserPassword,
 } from "@/services/user";
+import { deleteUserSessions } from "@/services/user-session";
 import {
   changePasswordSchema,
   updateProfileSchema,
@@ -68,7 +69,21 @@ export async function changePassword(
   }
 
   await updateUserPassword(user.id, parsed.data.newPassword);
-  return { success: "Password changed" };
+  // Revoke everywhere except this session — the caller stays signed in.
+  await deleteUserSessions(user.id, session.sessionId);
+  return { success: "Password changed. Other devices have been signed out." };
+}
+
+/** Revoke the user's sessions on every device except this one. */
+export async function signOutOtherDevices(): Promise<ProfileActionState> {
+  const session = await auth();
+  if (!session?.user) return { error: "You are not signed in." };
+  if (session.user.impersonatedBy) {
+    return { error: "Not available while impersonating this user." };
+  }
+
+  await deleteUserSessions(session.user.id, session.sessionId);
+  return { success: "Signed out on all other devices." };
 }
 
 /** Permanently delete the signed-in user's account, then sign them out. */

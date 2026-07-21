@@ -21,8 +21,11 @@ let cachedSecret: Uint8Array | null = null;
  * the known development fallback — env validation enforces this too, but
  * `SKIP_ENV_VALIDATION=1` (common in Docker builds) bypasses it, and a known
  * secret means anyone can forge an admin session.
+ *
+ * Exported for the other jose-signed tokens (`api-token.ts`); distinct
+ * `purpose` claims keep the token types from ever verifying as each other.
  */
-function getSecret(): Uint8Array {
+export function getSigningSecret(): Uint8Array {
   if (cachedSecret) return cachedSecret;
   const raw = env.AUTH_SECRET;
   if (!raw) {
@@ -60,7 +63,36 @@ export async function signAdminToken(
     .setSubject(payload.id)
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(getSecret());
+    .sign(getSigningSecret());
+}
+
+/**
+ * Short-lived "password accepted, TOTP code pending" token set as its own
+ * cookie during 2FA login. Deliberately NOT a session: no `sid`, and the
+ * `purpose` claim keeps it from ever verifying as one (and vice versa).
+ */
+export async function signAdminPendingToken(adminId: string): Promise<string> {
+  return new SignJWT({ purpose: "admin-2fa" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(adminId)
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(getSigningSecret());
+}
+
+/** Returns the admin id awaiting a TOTP code, or null. */
+export async function verifyAdminPendingToken(
+  token: string,
+): Promise<string | null> {
+  try {
+    const { payload } = await jwtVerify(token, getSigningSecret(), {
+      algorithms: ["HS256"],
+    });
+    if (payload.purpose !== "admin-2fa" || !payload.sub) return null;
+    return payload.sub;
+  } catch {
+    return null;
+  }
 }
 
 export async function verifyAdminToken(
@@ -68,7 +100,7 @@ export async function verifyAdminToken(
 ): Promise<AdminTokenPayload | null> {
   try {
     // Pin the algorithm — never trust the one the token itself claims.
-    const { payload } = await jwtVerify(token, getSecret(), {
+    const { payload } = await jwtVerify(token, getSigningSecret(), {
       algorithms: ["HS256"],
     });
     if (

@@ -1,12 +1,15 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 
-import { ROUTES } from "@/constants";
+import { APP_URL, ROUTES } from "@/constants";
 import { logger } from "@/lib/logger";
 import { sendWelcomeEmail } from "@/services/email";
 import { signIn, signOut } from "@/server/auth";
+import { isOAuthProviderEnabled } from "@/server/auth/oauth";
 import { allowAuthAttempt, RATE_LIMIT_MESSAGE } from "@/server/rate-limit";
+import { createEmailVerificationToken } from "@/services/email-verification";
 import { createUser, getUserByEmail } from "@/services/user";
 import {
   signInSchema,
@@ -39,11 +42,20 @@ export async function registerUser(
     return { error: "An account with that email already exists" };
   }
 
-  await createUser({ name, email, password });
+  const user = await createUser({ name, email, password });
 
-  // Best-effort welcome email — never fail sign-up if email sending fails.
+  // Best-effort welcome email (with verification link) — never fail sign-up
+  // if email sending fails.
   try {
-    await sendWelcomeEmail(email, name);
+    const token = user
+      ? await createEmailVerificationToken(user.id)
+      : undefined;
+    await sendWelcomeEmail(email, {
+      name,
+      verifyUrl: token
+        ? `${APP_URL}${ROUTES.verifyEmail}?token=${token}`
+        : undefined,
+    });
   } catch (err) {
     logger.warn("Welcome email failed", err);
   }
@@ -90,4 +102,10 @@ export async function authenticate(
 
 export async function signOutUser() {
   await signOut({ redirectTo: ROUTES.home });
+}
+
+/** Kick off an OAuth sign-in (Google/GitHub/…) — provider must be enabled. */
+export async function signInWithProvider(providerId: string) {
+  if (!isOAuthProviderEnabled(providerId)) redirect(ROUTES.signIn);
+  await signIn(providerId, { redirectTo: ROUTES.home });
 }

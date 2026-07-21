@@ -1,0 +1,72 @@
+import { type Metadata } from "next";
+import Link from "next/link";
+
+import { Button } from "@/components/ui/button";
+import { APP_INITIALS, ROUTES } from "@/constants";
+import { auth } from "@/server/auth";
+import { verifyEmailWithToken } from "@/services/email-verification";
+import { allowAuthAttempt } from "@/server/rate-limit";
+
+export const metadata: Metadata = {
+  title: "Verify email",
+  description: "Confirm the email address for your account.",
+};
+
+export default async function VerifyEmailPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string }>;
+}) {
+  const { token } = await searchParams;
+
+  // Keyed by token, not email: slows down brute-forcing token values.
+  let verified = false;
+  if (token && (await allowAuthAttempt("verify-email", token.slice(0, 16)))) {
+    verified = await verifyEmailWithToken(token);
+  }
+
+  const session = await auth();
+
+  return (
+    <div className="bg-muted/30 flex min-h-screen items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 flex flex-col items-center gap-2 text-center">
+          <Link
+            href={ROUTES.home}
+            className="bg-primary text-primary-foreground grid size-10 place-items-center rounded-xl font-bold"
+          >
+            {APP_INITIALS}
+          </Link>
+          <h1 className="text-2xl font-semibold">
+            {verified ? "Email verified" : "Verification failed"}
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            {verified
+              ? "Your email address has been confirmed."
+              : "This verification link is invalid or has expired."}
+          </p>
+        </div>
+        <div className="bg-card grid gap-4 rounded-xl border p-6 text-center">
+          {verified ? (
+            <Button asChild size="lg" className="w-full">
+              <Link href={session?.user ? ROUTES.home : ROUTES.signIn}>
+                {session?.user ? "Continue" : "Sign in"}
+              </Link>
+            </Button>
+          ) : (
+            <>
+              <p className="text-muted-foreground text-sm">
+                Request a fresh link from your profile page.
+              </p>
+              <Button asChild size="lg" className="w-full">
+                <Link href={session?.user ? ROUTES.profile : ROUTES.signIn}>
+                  {session?.user ? "Go to profile" : "Sign in"}
+                </Link>
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

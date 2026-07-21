@@ -47,6 +47,7 @@ export default async function AdminPanelLayout({
             name={admin?.name}
             email={session.email}
             role={session.role}
+            totpEnabled={!!admin?.totpEnabledAt}
           />
         </header>
         <main className="flex-1 p-4 md:p-8">{children}</main>

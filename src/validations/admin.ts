@@ -35,6 +35,19 @@ export const changeAdminPasswordSchema = z
     path: ["newPassword"],
   });
 
+/** 6-digit TOTP code (2FA login step + setup confirmation). */
+export const adminTotpCodeSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Enter the 6-digit code"),
+});
+
+/** Disabling 2FA re-asks for the password so a hijacked session can't. */
+export const disableAdminTotpSchema = z.object({
+  password: z.string().min(1, "Password is required").max(128),
+});
+
 /**
  * Query params for the admin users listing (`GET /api/admin/users`). Coerces
  * the raw `searchParams` strings into numbers and applies safe defaults, so the
@@ -81,6 +94,11 @@ export const adminEditUserFormSchema = adminUpdateUserSchema.omit({ id: true });
 
 export const adminRoleSchema = z.enum(["admin", "superadmin"]);
 
+/** Query for `GET /api/admin/sessions` — omitted adminId = the caller's own. */
+export const adminSessionsQuerySchema = z.object({
+  adminId: z.string().uuid().optional(),
+});
+
 /** Query params for the admins listing (`GET /api/admin/admins`). */
 export const listAdminsQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
@@ -118,6 +136,8 @@ export const adminEditAdminFormSchema = adminUpdateAdminSchema.omit({
 });
 
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
+export type AdminTotpCodeInput = z.infer<typeof adminTotpCodeSchema>;
+export type DisableAdminTotpInput = z.infer<typeof disableAdminTotpSchema>;
 export type NewAdminInput = z.infer<typeof newAdminSchema>;
 export type ChangeAdminPasswordInput = z.infer<
   typeof changeAdminPasswordSchema

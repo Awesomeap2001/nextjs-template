@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
-import { ROUTES } from "@/constants";
+import { APP_INITIALS, ROUTES } from "@/constants";
 import { auth } from "@/server/auth";
 import { ResetPasswordForm } from "./reset-password-form";
 
@@ -30,7 +30,7 @@ export default async function ResetPasswordPage({
             href={ROUTES.home}
             className="bg-primary text-primary-foreground grid size-10 place-items-center rounded-xl font-bold"
           >
-            T3
+            {APP_INITIALS}
           </Link>
           <h1 className="text-2xl font-semibold">Reset password</h1>
           <p className="text-muted-foreground text-sm">

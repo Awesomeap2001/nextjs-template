@@ -2,7 +2,10 @@ import { type Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { APP_INITIALS } from "@/constants";
+import { OAuthButtons } from "@/components/oauth-buttons";
 import { auth } from "@/server/auth";
+import { getEnabledOAuthProviders } from "@/server/auth/oauth";
 import { SignInForm } from "./signin-form";
 
 export const metadata: Metadata = {
@@ -22,7 +25,7 @@ export default async function SignInPage() {
             href="/"
             className="bg-primary text-primary-foreground grid size-10 place-items-center rounded-xl font-bold"
           >
-            T3
+            {APP_INITIALS}
           </Link>
           <h1 className="text-2xl font-semibold">Welcome back</h1>
           <p className="text-muted-foreground text-sm">
@@ -30,6 +33,7 @@ export default async function SignInPage() {
           </p>
         </div>
         <SignInForm />
+        <OAuthButtons providers={getEnabledOAuthProviders()} />
         <p className="text-muted-foreground mt-4 text-center text-sm">
           <Link
             href="/forgot-password"

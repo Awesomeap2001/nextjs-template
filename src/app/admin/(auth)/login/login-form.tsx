@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { adminLogin, bootstrapAdmin } from "@/actions/admin";
+import { adminLogin, adminVerifyTotp, bootstrapAdmin } from "@/actions/admin";
 import { ROUTES } from "@/constants";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,8 +19,10 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   adminLoginSchema,
+  adminTotpCodeSchema,
   newAdminSchema,
   type AdminLoginInput,
+  type AdminTotpCodeInput,
   type NewAdminInput,
 } from "@/validations/admin";
 
@@ -28,6 +31,7 @@ export function AdminLoginForm({ bootstrap }: { bootstrap: boolean }) {
 }
 
 function LoginForm() {
+  const [totpStep, setTotpStep] = useState(false);
   const form = useForm<AdminLoginInput>({
     resolver: zodResolver(adminLoginSchema),
     defaultValues: { email: "", password: "" },
@@ -37,7 +41,10 @@ function LoginForm() {
   const onSubmit = form.handleSubmit(async (values) => {
     const result = await adminLogin(values);
     if (result?.error) toast.error(result.error);
+    else if (result?.requiresTotp) setTotpStep(true);
   });
+
+  if (totpStep) return <TotpForm onExpired={() => setTotpStep(false)} />;
 
   return (
     <form
@@ -84,6 +91,60 @@ function LoginForm() {
           disabled={isSubmitting}
         >
           {isSubmitting ? "Please wait…" : "Sign in"}
+        </Button>
+      </FieldGroup>
+    </form>
+  );
+}
+
+function TotpForm({ onExpired }: { onExpired: () => void }) {
+  const form = useForm<AdminTotpCodeInput>({
+    resolver: zodResolver(adminTotpCodeSchema),
+    defaultValues: { code: "" },
+  });
+  const { errors, isSubmitting } = form.formState;
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    const result = await adminVerifyTotp(values);
+    if (result?.error) {
+      toast.error(result.error);
+      // Pending token gone (expired/cleared) → back to the password step.
+      if (result.error.includes("expired")) onExpired();
+      else form.reset();
+    }
+  });
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className="bg-card rounded-xl border p-6"
+    >
+      <FieldGroup>
+        <Field data-invalid={!!errors.code}>
+          <FieldLabel htmlFor="code">Authentication code</FieldLabel>
+          <Input
+            id="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="123456"
+            autoFocus
+            aria-invalid={!!errors.code}
+            {...form.register("code")}
+          />
+          <FieldError errors={[errors.code]} />
+          <p className="text-muted-foreground text-sm">
+            Enter the 6-digit code from your authenticator app.
+          </p>
+        </Field>
+
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? "Please wait…" : "Verify"}
         </Button>
       </FieldGroup>
     </form>

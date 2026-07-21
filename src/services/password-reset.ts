@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, lt } from "drizzle-orm";
 
 import { generateToken, hashToken } from "@/server/auth/tokens";
 import { db } from "@/server/db";
@@ -18,6 +18,10 @@ const TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 export async function createPasswordResetToken(
   userId: string,
 ): Promise<string> {
+  // Opportunistic cleanup: expired rows (any user's) have no value.
+  await db
+    .delete(passwordResetTokens)
+    .where(lt(passwordResetTokens.expiresAt, new Date()));
   await db
     .delete(passwordResetTokens)
     .where(eq(passwordResetTokens.userId, userId));
@@ -57,6 +61,9 @@ export async function consumePasswordResetToken(
 export async function createAdminPasswordResetToken(
   adminId: string,
 ): Promise<string> {
+  await db
+    .delete(adminPasswordResetTokens)
+    .where(lt(adminPasswordResetTokens.expiresAt, new Date()));
   await db
     .delete(adminPasswordResetTokens)
     .where(eq(adminPasswordResetTokens.adminId, adminId));

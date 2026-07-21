@@ -1,8 +1,9 @@
 import { cookies } from "next/headers";
-import { encode } from "next-auth/jwt";
+import { decode, encode } from "next-auth/jwt";
 
 import { IMPERSONATION_MAX_AGE } from "@/constants";
 import { env } from "@/lib/env";
+import { createUserSession, deleteUserSession } from "@/services/user-session";
 
 /**
  * Admin→user impersonation: mints a real NextAuth session cookie for the
@@ -37,6 +38,9 @@ export async function startImpersonation(
   adminId: string,
 ) {
   const cookieName = sessionCookieName();
+  // Backed by a short-lived `sessions` row like any user session, so a
+  // revocation sweep (password change, "sign out other devices") kills it too.
+  const sid = await createUserSession(user.id, IMPERSONATION_MAX_AGE);
   const token = await encode({
     token: {
       sub: user.id,
@@ -44,6 +48,8 @@ export async function startImpersonation(
       email: user.email,
       picture: user.image,
       impersonatedBy: adminId,
+      sid,
+      sidCheckedAt: Math.floor(Date.now() / 1000),
     },
     secret: getSecret(),
     salt: cookieName,
@@ -60,5 +66,23 @@ export async function startImpersonation(
 }
 
 export async function clearImpersonation() {
-  (await cookies()).delete(sessionCookieName());
+  const cookieName = sessionCookieName();
+  const store = await cookies();
+
+  // Delete the backing DB row too, not just the cookie.
+  const raw = store.get(cookieName)?.value;
+  if (raw) {
+    try {
+      const token = await decode({
+        token: raw,
+        secret: getSecret(),
+        salt: cookieName,
+      });
+      if (token?.sid) await deleteUserSession(token.sid);
+    } catch {
+      // Undecodable cookie — nothing to revoke.
+    }
+  }
+
+  store.delete(cookieName);
 }

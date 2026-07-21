@@ -10,6 +10,7 @@ import {
   setUserEmailVerified,
   softDeleteUser,
 } from "@/services/user";
+import { deleteUserSessions } from "@/services/user-session";
 import {
   adminCreateUserSchema,
   adminUpdateUserSchema,
@@ -69,6 +70,8 @@ export async function adminUpdateUser(
     email: parsed.data.email,
     password,
   });
+  // A password set by an admin revokes the user's existing sessions.
+  if (password) await deleteUserSessions(parsed.data.id);
   return { success: "User updated" };
 }
 
@@ -82,6 +85,7 @@ export async function adminDeleteUser(
   if (!user) return { error: "User not found" };
 
   await softDeleteUser(id);
+  await deleteUserSessions(id);
   logger.info("Admin soft-deleted user", { adminId: admin.id, userId: id });
   return { success: `User "${user.email}" deleted` };
 }

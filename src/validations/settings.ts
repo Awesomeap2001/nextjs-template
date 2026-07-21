@@ -59,8 +59,7 @@ export const SETTINGS = {
   }),
   siteAnnouncement: defineSetting({
     label: "Site announcement",
-    description:
-      "One-line banner shown on the public site. Blank hides it.",
+    description: "One-line banner shown on the public site. Blank hides it.",
     category: "general",
     input: "text",
     schema: z.string().trim().max(120, "Keep it under 120 characters"),

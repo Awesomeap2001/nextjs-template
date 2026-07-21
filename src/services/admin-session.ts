@@ -1,4 +1,4 @@
-import { and, eq, lt, ne } from "drizzle-orm";
+import { and, desc, eq, gte, lt, ne } from "drizzle-orm";
 
 import { ADMIN_SESSION_MAX_AGE } from "@/constants";
 import { db } from "@/server/db";
@@ -10,15 +10,8 @@ import { admins, adminSessions } from "@/server/db/schema";
  */
 
 export async function createAdminSession(adminId: string) {
-  // Housekeeping: this admin's expired rows have no value, drop them now.
-  await db
-    .delete(adminSessions)
-    .where(
-      and(
-        eq(adminSessions.adminId, adminId),
-        lt(adminSessions.expiresAt, new Date()),
-      ),
-    );
+  // Housekeeping: expired rows (any admin's) have no value, drop them now.
+  await db.delete(adminSessions).where(lt(adminSessions.expiresAt, new Date()));
 
   const [session] = await db
     .insert(adminSessions)
@@ -57,6 +50,39 @@ export async function getValidAdminSession(sessionId: string) {
     return null;
   }
   return row.admin;
+}
+
+/**
+ * Active (unexpired) sessions for the sessions page, newest first — all
+ * admins' when `adminId` is omitted (superadmin view), otherwise one admin's.
+ */
+export async function listAdminSessions(adminId?: string) {
+  const where = adminId
+    ? and(
+        eq(adminSessions.adminId, adminId),
+        gte(adminSessions.expiresAt, new Date()),
+      )
+    : gte(adminSessions.expiresAt, new Date());
+
+  return db
+    .select({
+      id: adminSessions.id,
+      adminId: adminSessions.adminId,
+      createdAt: adminSessions.createdAt,
+      expiresAt: adminSessions.expiresAt,
+      adminName: admins.name,
+      adminEmail: admins.email,
+    })
+    .from(adminSessions)
+    .innerJoin(admins, eq(adminSessions.adminId, admins.id))
+    .where(where)
+    .orderBy(desc(adminSessions.createdAt));
+}
+
+export function getAdminSessionById(sessionId: string) {
+  return db.query.adminSessions.findFirst({
+    where: eq(adminSessions.id, sessionId),
+  });
 }
 
 export async function deleteAdminSession(sessionId: string) {

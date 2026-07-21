@@ -2,6 +2,7 @@ import { env } from "@/lib/env";
 
 import { passwordResetEmail } from "./templates/password-reset";
 import type { EmailContent } from "./templates/types";
+import { verifyEmailEmail } from "./templates/verify-email";
 import { welcomeEmail } from "./templates/welcome";
 import { getTransporter, isEmailConfigured } from "./transporter";
 
@@ -32,9 +33,20 @@ export async function sendEmail({ to, subject, html, text }: SendEmailArgs) {
   });
 }
 
-/** Welcome email sent after a user signs up. */
-export async function sendWelcomeEmail(to: string, name: string) {
-  await sendEmail({ to, ...welcomeEmail({ name }) });
+/** Welcome email sent after a user signs up (verify button when `verifyUrl` set). */
+export async function sendWelcomeEmail(
+  to: string,
+  args: { name: string; verifyUrl?: string },
+) {
+  await sendEmail({ to, ...welcomeEmail(args) });
+}
+
+/** Email-verification link (resend flow). */
+export async function sendVerifyEmailEmail(
+  to: string,
+  args: { name: string; verifyUrl: string },
+) {
+  await sendEmail({ to, ...verifyEmailEmail(args) });
 }
 
 /** Password-reset email (wire into a reset flow when you add one). */

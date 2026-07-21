@@ -16,6 +16,8 @@ import {
   ChangePasswordForm,
   DeleteAccountCard,
   EditProfileForm,
+  SessionsCard,
+  VerifyEmailCard,
 } from "./profile-form";
 
 export const metadata: Metadata = {
@@ -41,6 +43,8 @@ export default async function ProfilePage() {
         </p>
       </div>
 
+      {!user.emailVerified && <VerifyEmailCard />}
+
       <Card>
         <CardHeader>
           <CardTitle>Account</CardTitle>
@@ -61,6 +65,8 @@ export default async function ProfilePage() {
 
       {/* Password card only applies to credential (email/password) accounts. */}
       {user.passwordHash ? <ChangePasswordForm /> : null}
+
+      <SessionsCard />
 
       <DeleteAccountCard />
     </div>

@@ -5,6 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { resetAdminTotp } from "@/actions/admin";
+import { AdminSessionsDialog } from "@/components/admin/admin-sessions-dialog";
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -165,6 +168,12 @@ export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
   const [deletingAdmin, setDeletingAdmin] = React.useState<AdminRow | null>(
     null,
   );
+  const [resettingTotp, setResettingTotp] = React.useState<AdminRow | null>(
+    null,
+  );
+  const [sessionsAdmin, setSessionsAdmin] = React.useState<AdminRow | null>(
+    null,
+  );
 
   const { data, isLoading, isFetching } = useAdmins({
     page: table.page,
@@ -187,6 +196,8 @@ export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
           setFormOpen(true);
         },
         onDelete: setDeletingAdmin,
+        onResetTotp: setResettingTotp,
+        onSessions: setSessionsAdmin,
       }),
     [currentAdminId, canManage],
   );
@@ -264,6 +275,54 @@ export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
         admin={editingAdmin}
         currentAdminId={currentAdminId}
       />
+
+      <AdminSessionsDialog
+        open={sessionsAdmin !== null}
+        onOpenChange={(open) => {
+          if (!open) setSessionsAdmin(null);
+        }}
+        // Self-view goes through the "own sessions" path (enables bulk sign-out).
+        adminId={
+          sessionsAdmin?.id === currentAdminId ? undefined : sessionsAdmin?.id
+        }
+        adminLabel={
+          sessionsAdmin?.id === currentAdminId
+            ? undefined
+            : sessionsAdmin?.email
+        }
+      />
+
+      <AlertDialog
+        open={resettingTotp !== null}
+        onOpenChange={(open) => {
+          if (!open) setResettingTotp(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reset two-factor auth?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {resettingTotp?.email} will be able to sign in with just their
+              password until they set up 2FA again. Use this when an admin has
+              lost access to their authenticator.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                if (!resettingTotp) return;
+                const result = await resetAdminTotp(resettingTotp.id);
+                if (result.error) toast.error(result.error);
+                else toast.success(result.success);
+                setResettingTotp(null);
+              }}
+            >
+              Reset 2FA
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={deletingAdmin !== null}

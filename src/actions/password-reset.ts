@@ -9,6 +9,7 @@ import {
   createPasswordResetToken,
 } from "@/services/password-reset";
 import { getUserByEmail, updateUserPassword } from "@/services/user";
+import { deleteUserSessions } from "@/services/user-session";
 import {
   forgotPasswordSchema,
   resetPasswordSchema,
@@ -78,5 +79,7 @@ export async function resetPassword(
   }
 
   await updateUserPassword(userId, parsed.data.password);
+  // Kill every open session — a stolen one dies the moment the owner resets.
+  await deleteUserSessions(userId);
   return { success: "Your password has been reset. You can now sign in." };
 }

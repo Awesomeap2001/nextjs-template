@@ -67,7 +67,13 @@ export const resetPasswordSchema = z
     path: ["confirmPassword"],
   });
 
+/** Token-API refresh/logout body. */
+export const refreshTokenSchema = z.object({
+  refreshToken: z.string().min(1, "Missing refresh token"),
+});
+
 export type SignUpInput = z.infer<typeof signUpSchema>;
+export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 export type SignInInput = z.infer<typeof signInSchema>;
 export type CredentialsInput = z.infer<typeof credentialsSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;

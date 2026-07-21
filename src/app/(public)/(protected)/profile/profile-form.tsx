@@ -6,9 +6,11 @@ import { Trash2Icon } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { resendVerificationEmail } from "@/actions/email-verification";
 import {
   changePassword,
   deleteAccount,
+  signOutOtherDevices,
   updateProfile,
 } from "@/actions/profile";
 import {
@@ -44,6 +46,64 @@ import {
   type ChangePasswordInput,
   type UpdateProfileInput,
 } from "@/validations/profile";
+
+export function VerifyEmailCard() {
+  const [sending, setSending] = React.useState(false);
+
+  const onResend = async () => {
+    setSending(true);
+    const result = await resendVerificationEmail();
+    setSending(false);
+    if (result.error) toast.error(result.error);
+    else toast.success(result.success ?? "Verification link sent");
+  };
+
+  return (
+    <Card className="border-amber-500/40">
+      <CardHeader>
+        <CardTitle>Verify your email</CardTitle>
+        <CardDescription>
+          Your email address hasn&apos;t been verified yet. Check your inbox for
+          the link, or request a new one.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button variant="outline" disabled={sending} onClick={onResend}>
+          {sending ? "Sending…" : "Resend verification email"}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function SessionsCard() {
+  const [pending, setPending] = React.useState(false);
+
+  const onSignOutOthers = async () => {
+    setPending(true);
+    const result = await signOutOtherDevices();
+    setPending(false);
+    if (result.error) toast.error(result.error);
+    else toast.success(result.success ?? "Other devices signed out");
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Sessions</CardTitle>
+        <CardDescription>
+          Signed in somewhere you don&apos;t recognize? Sign out everywhere
+          else. This device stays signed in.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button variant="outline" disabled={pending} onClick={onSignOutOthers}>
+          {pending ? "Signing out…" : "Sign out other devices"}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
 
 export function EditProfileForm({ name }: { name: string }) {
   const form = useForm<UpdateProfileInput>({

@@ -10,7 +10,7 @@ export function MaintenanceNotice() {
       {/* Blueprint grid fading out radially, with a soft glow behind the centerpiece. */}
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_38%,black_30%,transparent_75%)]"
+        className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_38%,black_30%,transparent_75%)] bg-[size:48px_48px]"
       />
       <div
         aria-hidden

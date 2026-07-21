@@ -1,4 +1,4 @@
-import { APP_NAME, ROUTES } from "@/constants";
+import { APP_INITIALS, APP_NAME, ROUTES } from "@/constants";
 import Link from "next/link";
 
 const footerLinks = [
@@ -17,7 +17,7 @@ export function Footer() {
       <div className="container mx-auto flex flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row">
         <div className="flex items-center gap-2 text-sm">
           <span className="bg-primary text-primary-foreground grid size-6 place-items-center rounded-md text-xs font-bold">
-            T3
+            {APP_INITIALS}
           </span>
           <span className="text-muted-foreground">
             © {new Date().getFullYear()} {APP_NAME}. All rights reserved.

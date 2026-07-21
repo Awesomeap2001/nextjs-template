@@ -75,6 +75,10 @@ export const admins = createTable(
     email: d.varchar({ length: 255 }).notNull().unique(),
     passwordHash: d.varchar({ length: 255 }).notNull(),
     role: d.varchar({ length: 50 }).notNull().default("admin"),
+    // TOTP 2FA. Secret is AES-256-GCM encrypted (server/crypto.ts); enabled
+    // only once `totpEnabledAt` is set (secret alone = setup still pending).
+    totpSecret: d.varchar({ length: 255 }),
+    totpEnabledAt: d.timestamp({ withTimezone: true }),
     createdAt: d
       .timestamp({ withTimezone: true })
       .$defaultFn(() => /* @__PURE__ */ new Date())
@@ -139,6 +143,14 @@ export const accountsRelations = relations(accounts, ({ one }) => ({
   user: one(users, { fields: [accounts.userId], references: [users.id] }),
 }));
 
+/**
+ * Server-side user sessions (the NextAuth adapter's sessions table, reused for
+ * the same job `adminSessions` does): the user JWT carries a `sid` pointing at
+ * a row here, and the row is the source of truth — delete it and the token is
+ * dead. That's what makes password change/reset and "sign out other devices"
+ * actually revoke JWT sessions. Tokens are random (not UUIDv7): session
+ * secrets must not leak creation order.
+ */
 export const sessions = createTable(
   "session",
   (d) => ({
@@ -146,7 +158,7 @@ export const sessions = createTable(
     userId: d
       .uuid()
       .notNull()
-      .references(() => users.id),
+      .references(() => users.id, { onDelete: "cascade" }),
     expires: d.timestamp({ mode: "date", withTimezone: true }).notNull(),
   }),
   (t) => [index("t_user_id_idx").on(t.userId)],
@@ -235,6 +247,28 @@ export const appSettings = createTable("app_setting", (d) => ({
     .$onUpdate(() => new Date())
     .notNull(),
 }));
+
+/** Same single-use hashed-token scheme, for verifying a user's email address. */
+export const emailVerificationTokens = createTable(
+  "email_verification_token",
+  (d) => ({
+    id: d
+      .uuid()
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    userId: d
+      .uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: d.varchar({ length: 255 }).notNull().unique(),
+    expiresAt: d.timestamp({ withTimezone: true }).notNull(),
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .$defaultFn(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  }),
+  (t) => [index("evt_user_id_idx").on(t.userId)],
+);
 
 /** Same single-use hashed-token scheme, for the separate admin auth system. */
 export const adminPasswordResetTokens = createTable(

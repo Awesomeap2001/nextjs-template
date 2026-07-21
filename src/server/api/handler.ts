@@ -4,6 +4,10 @@ import { ZodError } from "zod";
 import { logger } from "@/lib/logger";
 import { getAdminSession } from "@/server/auth/admin";
 import { type AdminTokenPayload } from "@/server/auth/admin-token";
+import {
+  verifyApiAccessToken,
+  type ApiAccessPayload,
+} from "@/server/auth/api-token";
 import { ApiError, HttpError } from "./errors";
 import { apiError } from "./response";
 
@@ -77,5 +81,30 @@ export function withAdminHandler<Ctx = unknown>(
     const admin = await getAdminSession();
     if (!admin) throw HttpError.unauthorized();
     return handler(req, ctx, admin);
+  });
+}
+
+type UserRouteHandler<Ctx = unknown> = (
+  req: NextRequest,
+  ctx: Ctx,
+  user: ApiAccessPayload,
+) => Response | Promise<Response>;
+
+/**
+ * `withErrorHandler` + Bearer access-token check, for token-authenticated
+ * routes (`/api/v1/**` consumed by mobile/non-browser clients). Signature
+ * verify only — no DB — so a revoked session survives at most the access
+ * token's 15-min TTL. Sensitive routes should additionally re-check the
+ * session row / re-fetch the user.
+ */
+export function withUserHandler<Ctx = unknown>(
+  handler: UserRouteHandler<Ctx>,
+): RouteHandler<Ctx> {
+  return withErrorHandler<Ctx>(async (req, ctx) => {
+    const header = req.headers.get("authorization");
+    const token = header?.startsWith("Bearer ") ? header.slice(7) : null;
+    const payload = token ? await verifyApiAccessToken(token) : null;
+    if (!payload) throw HttpError.unauthorized();
+    return handler(req, ctx, payload);
   });
 }
