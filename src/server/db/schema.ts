@@ -213,11 +213,28 @@ export const passwordResetTokens = createTable(
     expiresAt: d.timestamp({ withTimezone: true }).notNull(),
     createdAt: d
       .timestamp({ withTimezone: true })
-      .$defaultFn(() => /* @__PURE__ */ new Date())
+      .$defaultFn(() => new Date())
       .notNull(),
   }),
   (t) => [index("prt_user_id_idx").on(t.userId)],
 );
+
+/**
+ * Runtime app settings (key → JSON-serialized value). Keys, types, defaults
+ * and the secret flag live in the code registry (`validations/settings.ts`);
+ * the DB only stores overrides. Secret values are AES-256-GCM encrypted —
+ * a DB dump alone leaks nothing.
+ */
+export const appSettings = createTable("app_setting", (d) => ({
+  key: d.varchar({ length: 100 }).primaryKey(),
+  value: d.text().notNull(),
+  updatedBy: d.uuid().references(() => admins.id, { onDelete: "set null" }),
+  updatedAt: d
+    .timestamp({ withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+}));
 
 /** Same single-use hashed-token scheme, for the separate admin auth system. */
 export const adminPasswordResetTokens = createTable(

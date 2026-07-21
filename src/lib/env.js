@@ -17,6 +17,9 @@ export const env = createEnv({
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
+    // Encrypts secret app settings at rest. Falls back to AUTH_SECRET when
+    // unset — set it explicitly so rotating AUTH_SECRET doesn't brick them.
+    SETTINGS_ENCRYPTION_KEY: z.string().min(32).optional(),
     // Email (SMTP) — optional. When unset, the email service no-ops so local
     // dev and sign-up keep working without an SMTP server.
     SMTP_HOST: z.string().optional(),
@@ -51,6 +54,7 @@ export const env = createEnv({
     AUTH_DISCORD_SECRET: process.env.AUTH_DISCORD_SECRET,
     DATABASE_URL: process.env.DATABASE_URL,
     NODE_ENV: process.env.NODE_ENV,
+    SETTINGS_ENCRYPTION_KEY: process.env.SETTINGS_ENCRYPTION_KEY,
     SMTP_HOST: process.env.SMTP_HOST,
     SMTP_PORT: process.env.SMTP_PORT,
     SMTP_USER: process.env.SMTP_USER,
