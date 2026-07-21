@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { adminLogin, adminVerifyTotp, bootstrapAdmin } from "@/actions/admin";
@@ -16,6 +17,11 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@/components/ui/input-otp";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   adminLoginSchema,
@@ -123,17 +129,37 @@ function TotpForm({ onExpired }: { onExpired: () => void }) {
       <FieldGroup>
         <Field data-invalid={!!errors.code}>
           <FieldLabel htmlFor="code">Authentication code</FieldLabel>
-          <Input
-            id="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="123456"
-            autoFocus
-            aria-invalid={!!errors.code}
-            {...form.register("code")}
+          <Controller
+            control={form.control}
+            name="code"
+            render={({ field }) => (
+              <InputOTP
+                id="code"
+                maxLength={6}
+                pattern={REGEXP_ONLY_DIGITS}
+                autoComplete="one-time-code"
+                autoFocus
+                aria-invalid={!!errors.code}
+                value={field.value}
+                onChange={field.onChange}
+                // Last digit typed = submit — no extra click.
+                onComplete={() => void onSubmit()}
+                containerClassName="justify-center"
+              >
+                <InputOTPGroup>
+                  {Array.from({ length: 6 }, (_, index) => (
+                    <InputOTPSlot
+                      key={index}
+                      index={index}
+                      className="size-10 text-base"
+                    />
+                  ))}
+                </InputOTPGroup>
+              </InputOTP>
+            )}
           />
           <FieldError errors={[errors.code]} />
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground text-center text-sm">
             Enter the 6-digit code from your authenticator app.
           </p>
         </Field>

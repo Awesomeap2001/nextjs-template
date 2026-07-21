@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import QRCode from "qrcode";
 
 import {
   ADMIN_2FA_COOKIE,
@@ -427,6 +428,8 @@ export interface TotpSetupState extends AdminActionState {
   secret?: string;
   /** otpauth:// URI (QR payload) for the same secret. */
   uri?: string;
+  /** The same URI as a scannable QR code (PNG data URL). */
+  qr?: string;
 }
 
 /**
@@ -444,7 +447,10 @@ export async function beginAdminTotpSetup(): Promise<TotpSetupState> {
 
   const secret = generateTotpSecret();
   await setAdminTotpSecret(admin.id, encryptSecret(secret));
-  return { secret, uri: totpKeyUri(secret, admin.email) };
+
+  const uri = totpKeyUri(secret, admin.email);
+  const qr = await QRCode.toDataURL(uri, { margin: 1, width: 320 });
+  return { secret, uri, qr };
 }
 
 /** Finish 2FA setup by proving the authenticator produces valid codes. */

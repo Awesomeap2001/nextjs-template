@@ -3,8 +3,9 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { CopyIcon } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import {
@@ -28,7 +29,11 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@/components/ui/input-otp";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   adminTotpCodeSchema,
@@ -40,7 +45,11 @@ import {
 function SetupForm({ onDone }: { onDone: () => void }) {
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
-  const [setup, setSetup] = React.useState<{ secret: string; uri: string }>();
+  const [setup, setSetup] = React.useState<{
+    secret: string;
+    uri: string;
+    qr: string;
+  }>();
 
   const form = useForm<AdminTotpCodeInput>({
     resolver: zodResolver(adminTotpCodeSchema),
@@ -52,11 +61,11 @@ function SetupForm({ onDone }: { onDone: () => void }) {
     setPending(true);
     const result = await beginAdminTotpSetup();
     setPending(false);
-    if (result.error || !result.secret || !result.uri) {
+    if (result.error || !result.secret || !result.uri || !result.qr) {
       toast.error(result.error ?? "Could not start setup");
       return;
     }
-    setSetup({ secret: result.secret, uri: result.uri });
+    setSetup({ secret: result.secret, uri: result.uri, qr: result.qr });
   };
 
   const copy = async (value: string) => {
@@ -80,7 +89,7 @@ function SetupForm({ onDone }: { onDone: () => void }) {
       <div className="grid gap-4">
         <p className="text-muted-foreground text-sm">
           You&apos;ll need an authenticator app (Google Authenticator,
-          1Password, Authy…). The next step shows a secret to add to it.
+          1Password, Authy…). The next step shows a QR code to scan with it.
         </p>
         <DialogFooter>
           <DialogClose asChild>
@@ -99,8 +108,24 @@ function SetupForm({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={onSubmit} noValidate>
       <FieldGroup>
+        <div className="grid justify-items-center gap-2">
+          {/* Plain <img>: the QR is a data URL, next/image adds nothing. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={setup.qr}
+            alt="Scan this QR code with your authenticator app"
+            className="size-40 rounded-lg border bg-white p-2"
+          />
+          <p className="text-muted-foreground text-center text-sm">
+            Scan with your authenticator app (Google Authenticator, 1Password,
+            Authy…).
+          </p>
+        </div>
+
         <div className="grid gap-2">
-          <span className="text-sm font-medium">Secret key</span>
+          <span className="text-sm font-medium">
+            Can&apos;t scan? Enter the key manually
+          </span>
           <div className="flex items-center gap-2">
             <code className="bg-muted min-w-0 flex-1 truncate rounded-md px-3 py-2 font-mono text-sm">
               {setup.secret}
@@ -115,29 +140,34 @@ function SetupForm({ onDone }: { onDone: () => void }) {
               <span className="sr-only">Copy secret</span>
             </Button>
           </div>
-          <p className="text-muted-foreground text-sm">
-            Add this key to your authenticator app (choose
-            &quot;time-based&quot; if asked), or{" "}
-            <button
-              type="button"
-              className="underline underline-offset-4"
-              onClick={() => copy(setup.uri)}
-            >
-              copy the otpauth link
-            </button>
-            .
-          </p>
         </div>
 
         <Field data-invalid={!!errors.code}>
           <FieldLabel htmlFor="totp-code">Confirmation code</FieldLabel>
-          <Input
-            id="totp-code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="123456"
-            aria-invalid={!!errors.code}
-            {...form.register("code")}
+          <Controller
+            control={form.control}
+            name="code"
+            render={({ field }) => (
+              <InputOTP
+                id="totp-code"
+                maxLength={6}
+                pattern={REGEXP_ONLY_DIGITS}
+                autoComplete="one-time-code"
+                aria-invalid={!!errors.code}
+                value={field.value}
+                onChange={field.onChange}
+              >
+                <InputOTPGroup>
+                  {Array.from({ length: 6 }, (_, index) => (
+                    <InputOTPSlot
+                      key={index}
+                      index={index}
+                      className="size-10 text-base"
+                    />
+                  ))}
+                </InputOTPGroup>
+              </InputOTP>
+            )}
           />
           <FieldError errors={[errors.code]} />
         </Field>
