@@ -16,14 +16,11 @@ export interface ImpersonationActionState {
   error?: string;
 }
 
-/** Start viewing the site as the given user (superadmin only). */
+/** Start viewing the site as the given user (any signed-in admin). */
 export async function impersonateUser(
   userId: string,
 ): Promise<ImpersonationActionState> {
   const admin = await requireAdmin();
-  if (admin.role !== "superadmin") {
-    return { error: "Only a superadmin can impersonate users" };
-  }
 
   const user = await getUserById(userId);
   if (!user) return { error: "User not found" };

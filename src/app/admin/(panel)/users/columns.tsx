@@ -30,7 +30,7 @@ export interface UserRowActions {
   onEdit: (user: AdminUserRow) => void;
   onDelete: (user: AdminUserRow) => void;
   onToggleVerified: (user: AdminUserRow) => void;
-  /** Superadmin only — omit to hide the menu item. */
+  /** Omit to hide the menu item. */
   onImpersonate?: (user: AdminUserRow) => void | Promise<void>;
 }
 

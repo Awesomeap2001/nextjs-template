@@ -9,6 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminUsersPage() {
-  const admin = await requireAdmin();
-  return <UsersTable canImpersonate={admin.role === "superadmin"} />;
+  await requireAdmin();
+  return <UsersTable canImpersonate />;
 }
