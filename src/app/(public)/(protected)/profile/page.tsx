@@ -1,18 +1,13 @@
 import { type Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { ROUTES } from "@/constants";
+import { env } from "@/lib/env";
 import { auth } from "@/server/auth";
+import { getMediaUrl } from "@/server/storage";
 import { getUserById } from "@/services/user";
 import {
+  AvatarCard,
   ChangePasswordForm,
   DeleteAccountCard,
   EditProfileForm,
@@ -32,8 +27,6 @@ export default async function ProfilePage() {
   const user = await getUserById(session.user.id);
   if (!user) redirect(ROUTES.signIn);
 
-  const initials = (user.name ?? user.email ?? "U").slice(0, 2).toUpperCase();
-
   return (
     <div className="container mx-auto max-w-2xl space-y-8 px-4 py-10">
       <div>
@@ -45,21 +38,12 @@ export default async function ProfilePage() {
 
       {!user.emailVerified && <VerifyEmailCard />}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Account</CardTitle>
-          <CardDescription>Your account information.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex items-center gap-4">
-          <Avatar className="size-14">
-            <AvatarFallback className="text-lg">{initials}</AvatarFallback>
-          </Avatar>
-          <div className="grid gap-0.5">
-            <span className="font-medium">{user.name ?? "—"}</span>
-            <span className="text-muted-foreground text-sm">{user.email}</span>
-          </div>
-        </CardContent>
-      </Card>
+      <AvatarCard
+        name={user.name}
+        email={user.email}
+        imageUrl={getMediaUrl(user.image)}
+        maxImageSizeMb={env.STORAGE_MAX_FILE_SIZE_MB}
+      />
 
       <EditProfileForm name={user.name ?? ""} />
 

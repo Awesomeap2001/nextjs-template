@@ -2,6 +2,7 @@ import { SignJWT } from "jose/jwt/sign";
 import { jwtVerify } from "jose/jwt/verify";
 
 import { API_ACCESS_TOKEN_MAX_AGE } from "@/constants";
+import { getMediaUrl } from "@/server/storage";
 import { createUserSession } from "@/services/user-session";
 import { getSigningSecret } from "./admin-token";
 
@@ -79,7 +80,7 @@ export async function issueApiTokens(
       id: user.id,
       name: user.name,
       email: user.email,
-      image: user.image,
+      image: getMediaUrl(user.image),
       emailVerified: user.emailVerified,
     },
     accessToken,

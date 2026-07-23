@@ -25,6 +25,8 @@ import {
 import { type AdminUserRow } from "./use-users";
 
 export interface UserRowActions {
+  /** Open the avatar in the image preview lightbox. */
+  onPreview: (user: AdminUserRow) => void;
   onEdit: (user: AdminUserRow) => void;
   onDelete: (user: AdminUserRow) => void;
   onToggleVerified: (user: AdminUserRow) => void;
@@ -42,12 +44,27 @@ export function getColumns(actions: UserRowActions): ColumnDef<AdminUserRow>[] {
       enableSorting: true,
       cell: ({ row }) => (
         <div className="flex items-center gap-3">
-          <Avatar size="sm">
-            {row.image && <AvatarImage src={row.image} alt={row.name ?? ""} />}
-            <AvatarFallback>
-              {(row.name ?? row.email).charAt(0).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
+          {row.image ? (
+            <button
+              type="button"
+              aria-label="Preview avatar"
+              className="cursor-zoom-in rounded-full"
+              onClick={() => actions.onPreview(row)}
+            >
+              <Avatar size="sm">
+                <AvatarImage src={row.image} alt={row.name ?? ""} />
+                <AvatarFallback>
+                  {(row.name ?? row.email).charAt(0).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+            </button>
+          ) : (
+            <Avatar size="sm">
+              <AvatarFallback>
+                {(row.name ?? row.email).charAt(0).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+          )}
           <span className="font-medium">{row.name ?? "—"}</span>
         </div>
       ),

@@ -14,6 +14,7 @@ import {
 import { hashPassword } from "@/server/auth/password";
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema";
+import { getMediaUrl } from "@/server/storage";
 
 /**
  * User data-access layer. Pure DB/business logic — no FormData, no redirects,
@@ -88,7 +89,11 @@ export async function listUsers(params: ListUsersParams) {
     db.select({ value: count() }).from(users).where(where),
   ]);
 
-  return { rows, totalCount: totals[0]?.value ?? 0 };
+  return {
+    // Clients get full media URLs, never raw storage keys.
+    rows: rows.map((row) => ({ ...row, image: getMediaUrl(row.image) })),
+    totalCount: totals[0]?.value ?? 0,
+  };
 }
 
 export function getUserByEmail(email: string) {
@@ -123,6 +128,11 @@ export async function isUserEmailTaken(email: string, excludeUserId?: string) {
 
 export async function updateUserName(id: string, name: string) {
   await db.update(users).set({ name }).where(eq(users.id, id));
+}
+
+/** Set (or clear) the user's avatar. `image` is a storage key, not a URL. */
+export async function updateUserImage(id: string, image: string | null) {
+  await db.update(users).set({ image }).where(eq(users.id, id));
 }
 
 export async function updateUserPassword(id: string, password: string) {

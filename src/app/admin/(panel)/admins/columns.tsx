@@ -10,7 +10,7 @@ import {
 
 import { formatDateTime } from "@/lib/date";
 import { type ColumnDef } from "@/components/ui/data-table";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +27,8 @@ export interface AdminRowActions {
   currentAdminId: string;
   /** Superadmin only — plain admins get a read-only table. */
   canManage: boolean;
+  /** Open the avatar in the image preview lightbox. */
+  onPreview: (admin: AdminRow) => void;
   onEdit: (admin: AdminRow) => void;
   onDelete: (admin: AdminRow) => void;
   onResetTotp: (admin: AdminRow) => void;
@@ -42,9 +44,27 @@ export function getColumns(actions: AdminRowActions): ColumnDef<AdminRow>[] {
       enableSorting: true,
       cell: ({ row }) => (
         <div className="flex items-center gap-3">
-          <Avatar size="sm">
-            <AvatarFallback>{row.name.charAt(0).toUpperCase()}</AvatarFallback>
-          </Avatar>
+          {row.image ? (
+            <button
+              type="button"
+              aria-label="Preview avatar"
+              className="cursor-zoom-in rounded-full"
+              onClick={() => actions.onPreview(row)}
+            >
+              <Avatar size="sm">
+                <AvatarImage src={row.image} alt={row.name} />
+                <AvatarFallback>
+                  {row.name.charAt(0).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+            </button>
+          ) : (
+            <Avatar size="sm">
+              <AvatarFallback>
+                {row.name.charAt(0).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+          )}
           <span className="font-medium">{row.name}</span>
           {row.id === actions.currentAdminId && (
             <Badge variant="outline">You</Badge>

@@ -73,6 +73,8 @@ export const admins = createTable(
       .$defaultFn(() => uuidv7()),
     name: d.varchar({ length: 255 }).notNull(),
     email: d.varchar({ length: 255 }).notNull().unique(),
+    // Storage key, not a URL (see CLAUDE.md "Media storage").
+    image: d.varchar({ length: 255 }),
     passwordHash: d.varchar({ length: 255 }).notNull(),
     role: d.varchar({ length: 50 }).notNull().default("admin"),
     // TOTP 2FA. Secret is AES-256-GCM encrypted (server/crypto.ts); enabled

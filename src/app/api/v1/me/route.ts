@@ -1,4 +1,5 @@
 import { apiSuccess, HttpError, withUserHandler } from "@/server/api";
+import { getMediaUrl } from "@/server/storage";
 import { getUserById } from "@/services/user";
 
 /**
@@ -14,7 +15,7 @@ export const GET = withUserHandler(async (_req, _ctx, session) => {
     id: user.id,
     name: user.name,
     email: user.email,
-    image: user.image,
+    image: getMediaUrl(user.image),
     emailVerified: user.emailVerified,
     createdAt: user.createdAt,
   });

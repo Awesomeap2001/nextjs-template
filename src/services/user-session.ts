@@ -29,9 +29,10 @@ export async function createUserSession(
 }
 
 /**
- * Resolve a session token to its user id. Returns null when the row is
+ * Resolve a session token to its user. Returns null when the row is
  * missing, expired (deleted on sight — lazy cleanup), or the user is
- * soft-deleted.
+ * soft-deleted. Also returns the mutable profile fields (the join pays for
+ * them anyway) so the JWT can refresh its claims on each re-validation.
  */
 export async function getValidUserSession(sessionToken: string) {
   const [row] = await db
@@ -39,6 +40,8 @@ export async function getValidUserSession(sessionToken: string) {
       userId: sessions.userId,
       expires: sessions.expires,
       deletedAt: users.deletedAt,
+      name: users.name,
+      image: users.image,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
@@ -50,7 +53,7 @@ export async function getValidUserSession(sessionToken: string) {
     await db.delete(sessions).where(eq(sessions.sessionToken, sessionToken));
     return null;
   }
-  return row.userId;
+  return { userId: row.userId, name: row.name, image: row.image };
 }
 
 /**
@@ -59,11 +62,14 @@ export async function getValidUserSession(sessionToken: string) {
  * token finds no row and returns null — the caller must re-authenticate.
  */
 export async function rotateUserSession(sessionToken: string) {
-  const userId = await getValidUserSession(sessionToken);
-  if (!userId) return null;
+  const valid = await getValidUserSession(sessionToken);
+  if (!valid) return null;
 
   await deleteUserSession(sessionToken);
-  return { userId, sessionToken: await createUserSession(userId) };
+  return {
+    userId: valid.userId,
+    sessionToken: await createUserSession(valid.userId),
+  };
 }
 
 export async function deleteUserSession(sessionToken: string) {

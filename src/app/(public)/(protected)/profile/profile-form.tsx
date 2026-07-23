@@ -2,9 +2,16 @@
 
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Trash2Icon } from "lucide-react";
+import { PencilIcon, Trash2Icon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+
+import { api } from "@/lib/api-client";
+import { cn } from "@/lib/utils";
+import { ImageCropDialog } from "@/components/image-crop-dialog";
+import { ImageDropzone } from "@/components/image-dropzone";
+import { ImagePreviewDialog } from "@/components/image-preview";
 
 import { resendVerificationEmail } from "@/actions/email-verification";
 import {
@@ -13,6 +20,7 @@ import {
   signOutOtherDevices,
   updateProfile,
 } from "@/actions/profile";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,6 +41,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Field,
   FieldError,
   FieldGroup,
@@ -46,6 +61,139 @@ import {
   type ChangePasswordInput,
   type UpdateProfileInput,
 } from "@/validations/profile";
+
+export function AvatarCard({
+  name,
+  email,
+  imageUrl,
+  maxImageSizeMb,
+}: {
+  name: string | null;
+  email: string | null;
+  imageUrl: string | null;
+  maxImageSizeMb: number;
+}) {
+  const router = useRouter();
+  const [pending, setPending] = React.useState(false);
+  const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [previewOpen, setPreviewOpen] = React.useState(false);
+  const [pickedFile, setPickedFile] = React.useState<File | null>(null);
+  const initials = (name ?? email ?? "U").slice(0, 2).toUpperCase();
+
+  const upload = async (file: File) => {
+    setPending(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      await api.post("/me/avatar", formData);
+      setPickedFile(null);
+      toast.success("Avatar updated");
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const onRemove = async () => {
+    setPending(true);
+    try {
+      await api.delete("/me/avatar");
+      setPickerOpen(false);
+      toast.success("Avatar removed");
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Remove failed");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Account</CardTitle>
+        <CardDescription>Your account information.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex items-center gap-4">
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="View avatar"
+            disabled={!imageUrl}
+            onClick={() => setPreviewOpen(true)}
+            className={cn("block rounded-full", imageUrl && "cursor-zoom-in")}
+          >
+            <Avatar className="size-20">
+              {imageUrl && <AvatarImage src={imageUrl} alt={name ?? ""} />}
+              <AvatarFallback className="text-xl">{initials}</AvatarFallback>
+            </Avatar>
+          </button>
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label="Edit avatar"
+            className="border-background absolute -right-1 -bottom-1 size-7 rounded-full border-2 shadow-sm"
+            onClick={() => setPickerOpen(true)}
+          >
+            <PencilIcon className="size-3.5" />
+          </Button>
+        </div>
+        <div className="grid gap-0.5">
+          <span className="font-medium">{name ?? "—"}</span>
+          <span className="text-muted-foreground text-sm">{email}</span>
+        </div>
+
+        <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Change avatar</DialogTitle>
+              <DialogDescription>
+                Pick a new profile photo — you can crop it before saving.
+              </DialogDescription>
+            </DialogHeader>
+            <ImageDropzone
+              onFileSelected={(file) => {
+                setPickerOpen(false);
+                setPickedFile(file);
+              }}
+              maxSizeMb={maxImageSizeMb}
+              disabled={pending}
+            />
+            {imageUrl && (
+              <Button
+                variant="ghost"
+                className="text-destructive hover:text-destructive"
+                disabled={pending}
+                onClick={onRemove}
+              >
+                <Trash2Icon />
+                {pending ? "Removing…" : "Remove current photo"}
+              </Button>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        <ImageCropDialog
+          file={pickedFile}
+          circular
+          title="Crop avatar"
+          onCropped={upload}
+          onClose={() => setPickedFile(null)}
+        />
+
+        {imageUrl && (
+          <ImagePreviewDialog
+            images={[{ src: imageUrl, alt: name ?? "Avatar" }]}
+            open={previewOpen}
+            onOpenChange={setPreviewOpen}
+          />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export function VerifyEmailCard() {
   const [sending, setSending] = React.useState(false);

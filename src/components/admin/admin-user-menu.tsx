@@ -6,14 +6,16 @@ import {
   LogOutIcon,
   MonitorSmartphoneIcon,
   ShieldCheckIcon,
+  UserPenIcon,
 } from "lucide-react";
 import { useState } from "react";
 
 import { adminLogout } from "@/actions/admin";
 import { AdminChangePasswordDialog } from "@/components/admin/admin-change-password-dialog";
+import { AdminProfileDialog } from "@/components/admin/admin-profile-dialog";
 import { AdminSessionsDialog } from "@/components/admin/admin-sessions-dialog";
 import { AdminTotpDialog } from "@/components/admin/admin-totp-dialog";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -34,14 +36,19 @@ export function AdminUserMenu({
   email,
   role,
   totpEnabled,
+  imageUrl,
+  maxImageSizeMb,
 }: {
   name: string | null | undefined;
   email: string;
   role: string;
   totpEnabled: boolean;
+  imageUrl: string | null;
+  maxImageSizeMb: number;
 }) {
   const display = name ?? "Admin";
   const initials = (name ?? email).slice(0, 2).toUpperCase();
+  const [profileOpen, setProfileOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [totpOpen, setTotpOpen] = useState(false);
   const [sessionsOpen, setSessionsOpen] = useState(false);
@@ -52,6 +59,7 @@ export function AdminUserMenu({
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="h-auto gap-2 px-2 py-1.5">
             <Avatar className="size-8">
+              {imageUrl && <AvatarImage src={imageUrl} alt={display} />}
               <AvatarFallback>{initials}</AvatarFallback>
             </Avatar>
             <div className="hidden text-left text-sm leading-tight sm:grid">
@@ -80,6 +88,10 @@ export function AdminUserMenu({
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setProfileOpen(true)}>
+            <UserPenIcon />
+            Edit profile
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
             <KeyRoundIcon />
             Change password
@@ -107,6 +119,14 @@ export function AdminUserMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <AdminProfileDialog
+        open={profileOpen}
+        onOpenChange={setProfileOpen}
+        name={display}
+        email={email}
+        imageUrl={imageUrl}
+        maxImageSizeMb={maxImageSizeMb}
+      />
       <AdminChangePasswordDialog
         open={passwordOpen}
         onOpenChange={setPasswordOpen}

@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AdminHeader } from "@/components/admin/admin-header";
+import { ImagePreviewDialog } from "@/components/image-preview";
 import { useDebounce } from "@/hooks/use-debounce";
 import { impersonateUser } from "@/actions/impersonation";
 
@@ -162,6 +163,9 @@ export function UsersTable({ canImpersonate }: { canImpersonate: boolean }) {
   const [deletingUser, setDeletingUser] = React.useState<AdminUserRow | null>(
     null,
   );
+  const [previewUser, setPreviewUser] = React.useState<AdminUserRow | null>(
+    null,
+  );
 
   const { data, isLoading, isFetching } = useUsers({
     page: table.page,
@@ -178,6 +182,7 @@ export function UsersTable({ canImpersonate }: { canImpersonate: boolean }) {
   const columns = React.useMemo(
     () =>
       getColumns({
+        onPreview: setPreviewUser,
         onEdit: (user) => {
           setEditingUser(user);
           setFormOpen(true);
@@ -314,6 +319,22 @@ export function UsersTable({ canImpersonate }: { canImpersonate: boolean }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {previewUser?.image && (
+        <ImagePreviewDialog
+          images={[
+            {
+              src: previewUser.image,
+              alt: previewUser.name ?? previewUser.email,
+              caption: previewUser.name ?? previewUser.email,
+            },
+          ]}
+          open
+          onOpenChange={(open) => {
+            if (!open) setPreviewUser(null);
+          }}
+        />
+      )}
     </div>
   );
 }

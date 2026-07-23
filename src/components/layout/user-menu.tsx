@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { signOutUser } from "@/actions/auth";
 import { ROUTES } from "@/constants";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -19,9 +19,11 @@ import {
 export function UserMenu({
   name,
   email,
+  image,
 }: {
   name: string | null | undefined;
   email: string | null | undefined;
+  image?: string | null;
 }) {
   const display = name ?? "Account";
   const initials = (name ?? email ?? "U").slice(0, 2).toUpperCase();
@@ -31,6 +33,7 @@ export function UserMenu({
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="h-auto gap-2 px-2 py-1.5">
           <Avatar className="size-8">
+            {image && <AvatarImage src={image} alt={display} />}
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
           <div className="hidden text-left text-sm leading-tight sm:grid">

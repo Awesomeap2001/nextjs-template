@@ -33,6 +33,29 @@ export const env = createEnv({
     SMTP_USER: z.string().optional(),
     SMTP_PASSWORD: z.string().optional(),
     SMTP_FROM: z.string().optional(),
+    // Media storage. "local" writes to STORAGE_LOCAL_DIR (served via
+    // /api/files/*); "s3" needs the S3_* vars (checked at driver init so a
+    // local-only setup never has to define them).
+    STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+    STORAGE_LOCAL_DIR: z.string().default("uploads"),
+    // WebP quality every uploaded image is re-encoded at (1–100).
+    STORAGE_IMAGE_QUALITY: z.coerce.number().int().min(1).max(100).default(80),
+    // Longest-edge cap in px — quality alone can't shrink a 6000px photo.
+    STORAGE_IMAGE_MAX_DIMENSION: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(1920),
+    STORAGE_MAX_FILE_SIZE_MB: z.coerce.number().positive().default(5),
+    S3_BUCKET: z.string().optional(),
+    S3_REGION: z.string().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    // Custom endpoint for S3-compatible stores (Cloudflare R2, MinIO, Spaces).
+    S3_ENDPOINT: z.string().url().optional(),
+    // Public base URL objects are served from (CDN / custom domain). Falls
+    // back to the standard S3 (or endpoint) URL.
+    S3_PUBLIC_URL: z.string().url().optional(),
   },
 
   /**
@@ -87,6 +110,17 @@ export const env = createEnv({
     SMTP_USER: process.env.SMTP_USER,
     SMTP_PASSWORD: process.env.SMTP_PASSWORD,
     SMTP_FROM: process.env.SMTP_FROM,
+    STORAGE_DRIVER: process.env.STORAGE_DRIVER,
+    STORAGE_LOCAL_DIR: process.env.STORAGE_LOCAL_DIR,
+    STORAGE_IMAGE_QUALITY: process.env.STORAGE_IMAGE_QUALITY,
+    STORAGE_IMAGE_MAX_DIMENSION: process.env.STORAGE_IMAGE_MAX_DIMENSION,
+    STORAGE_MAX_FILE_SIZE_MB: process.env.STORAGE_MAX_FILE_SIZE_MB,
+    S3_BUCKET: process.env.S3_BUCKET,
+    S3_REGION: process.env.S3_REGION,
+    S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID,
+    S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY,
+    S3_ENDPOINT: process.env.S3_ENDPOINT,
+    S3_PUBLIC_URL: process.env.S3_PUBLIC_URL,
   },
   /**
    * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation. This is especially

@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AdminHeader } from "@/components/admin/admin-header";
+import { ImagePreviewDialog } from "@/components/image-preview";
 import { useDebounce } from "@/hooks/use-debounce";
 
 import { getColumns } from "./columns";
@@ -174,6 +175,7 @@ export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
   const [sessionsAdmin, setSessionsAdmin] = React.useState<AdminRow | null>(
     null,
   );
+  const [previewAdmin, setPreviewAdmin] = React.useState<AdminRow | null>(null);
 
   const { data, isLoading, isFetching } = useAdmins({
     page: table.page,
@@ -191,6 +193,7 @@ export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
       getColumns({
         currentAdminId,
         canManage,
+        onPreview: setPreviewAdmin,
         onEdit: (admin) => {
           setEditingAdmin(admin);
           setFormOpen(true);
@@ -361,6 +364,22 @@ export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {previewAdmin?.image && (
+        <ImagePreviewDialog
+          images={[
+            {
+              src: previewAdmin.image,
+              alt: previewAdmin.name,
+              caption: previewAdmin.name,
+            },
+          ]}
+          open
+          onOpenChange={(open) => {
+            if (!open) setPreviewAdmin(null);
+          }}
+        />
+      )}
     </div>
   );
 }

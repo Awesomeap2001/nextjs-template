@@ -49,6 +49,15 @@ export const ADMIN_2FA_PENDING_MAX_AGE = 60 * 5;
  */
 export const IMPERSONATION_MAX_AGE = 60 * 30;
 
+/** Image mime types uploads accept — shared by client pickers + API routes. */
+export const IMAGE_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+];
+
 /** App route paths, centralized so links/redirects never drift. */
 export const ROUTES = {
   home: "/",

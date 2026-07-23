@@ -10,7 +10,9 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { env } from "@/lib/env";
 import { requireAdmin } from "@/server/auth/admin";
+import { getMediaUrl } from "@/server/storage";
 import { getAdminByEmail } from "@/services/admin";
 
 export const metadata: Metadata = {
@@ -48,6 +50,8 @@ export default async function AdminPanelLayout({
             email={session.email}
             role={session.role}
             totpEnabled={!!admin?.totpEnabledAt}
+            imageUrl={getMediaUrl(admin?.image)}
+            maxImageSizeMb={env.STORAGE_MAX_FILE_SIZE_MB}
           />
         </header>
         <main className="flex-1 p-4 md:p-8">{children}</main>

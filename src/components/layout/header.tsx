@@ -31,7 +31,11 @@ export async function Header() {
 
         <div className="flex items-center gap-2">
           {session?.user ? (
-            <UserMenu name={session.user.name} email={session.user.email} />
+            <UserMenu
+              name={session.user.name}
+              email={session.user.email}
+              image={session.user.image}
+            />
           ) : (
             <>
               <Button asChild variant="ghost" size="sm">

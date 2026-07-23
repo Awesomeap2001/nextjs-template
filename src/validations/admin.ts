@@ -16,6 +16,12 @@ export const newAdminSchema = z.object({
     .max(128, "Password is too long"),
 });
 
+/** Edit-profile form for the signed-in admin. Email is intentionally absent —
+ * it's the admin's login identity and can't be changed here. */
+export const adminProfileSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(255),
+});
+
 /** Change-password form for the signed-in admin (their own account). */
 export const changeAdminPasswordSchema = z
   .object({
@@ -139,6 +145,7 @@ export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 export type AdminTotpCodeInput = z.infer<typeof adminTotpCodeSchema>;
 export type DisableAdminTotpInput = z.infer<typeof disableAdminTotpSchema>;
 export type NewAdminInput = z.infer<typeof newAdminSchema>;
+export type AdminProfileInput = z.infer<typeof adminProfileSchema>;
 export type ChangeAdminPasswordInput = z.infer<
   typeof changeAdminPasswordSchema
 >;

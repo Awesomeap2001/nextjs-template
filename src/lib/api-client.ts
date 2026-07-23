@@ -6,9 +6,11 @@ import axios, { type AxiosError } from "axios";
  * the resource path (e.g. `api.get("/admin/users")`) instead of repeating the
  * host + `/api` prefix. Server code should call services directly, not this.
  */
+// No default Content-Type: axios sets `application/json` for object payloads
+// by itself, and FormData needs the browser-set multipart boundary — a pinned
+// JSON header would break uploads.
 export const api = axios.create({
   baseURL: "/api",
-  headers: { "Content-Type": "application/json" },
 });
 
 /**

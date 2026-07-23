@@ -50,17 +50,20 @@ import {
   isAdminEmailTaken,
   setAdminTotpSecret,
   updateAdmin as updateAdminRecord,
+  updateAdminName,
   updateAdminPassword,
 } from "@/services/admin";
 import {
   adminCreateAdminSchema,
   adminLoginSchema,
+  adminProfileSchema,
   adminTotpCodeSchema,
   adminUpdateAdminSchema,
   changeAdminPasswordSchema,
   disableAdminTotpSchema,
   newAdminSchema,
   type AdminCreateAdminInput,
+  type AdminProfileInput,
   type AdminLoginInput,
   type AdminTotpCodeInput,
   type AdminUpdateAdminInput,
@@ -356,6 +359,21 @@ export async function updateAdmin(
  * a hijacked open session can't lock the owner out. The version bump revokes
  * every session — including this one, so we re-issue the caller's cookie.
  */
+/** Self-service profile edit (topbar menu). Name only — email is immutable. */
+export async function updateAdminProfile(
+  input: AdminProfileInput,
+): Promise<AdminActionState> {
+  const session = await requireAdmin();
+
+  const parsed = adminProfileSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  await updateAdminName(session.id, parsed.data.name);
+  return { success: "Profile updated" };
+}
+
 export async function changeAdminPassword(
   input: ChangeAdminPasswordInput,
 ): Promise<AdminActionState> {

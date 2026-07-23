@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, ilike, ne, or } from "drizzle-orm";
 import { hashPassword } from "@/server/auth/password";
 import { db } from "@/server/db";
 import { admins } from "@/server/db/schema";
+import { getMediaUrl } from "@/server/storage";
 
 /**
  * Admin data-access layer. Pure DB/business logic for the separate `admins`
@@ -15,6 +16,16 @@ export function getAdminByEmail(email: string) {
 
 export function getAdminById(id: string) {
   return db.query.admins.findFirst({ where: eq(admins.id, id) });
+}
+
+/** Self-service profile edit — name only; email is the login identity. */
+export async function updateAdminName(id: string, name: string) {
+  await db.update(admins).set({ name }).where(eq(admins.id, id));
+}
+
+/** Set (or clear) the admin's avatar. `image` is a storage key, not a URL. */
+export async function updateAdminImage(id: string, image: string | null) {
+  await db.update(admins).set({ image }).where(eq(admins.id, id));
 }
 
 /** Hash + store a new password (session revocation is the caller's job). */
@@ -104,6 +115,7 @@ export async function listAdmins(params: ListAdminsParams) {
         id: admins.id,
         name: admins.name,
         email: admins.email,
+        image: admins.image,
         role: admins.role,
         createdAt: admins.createdAt,
         updatedAt: admins.updatedAt,
@@ -116,7 +128,11 @@ export async function listAdmins(params: ListAdminsParams) {
     db.select({ value: count() }).from(admins).where(where),
   ]);
 
-  return { rows, totalCount: totals[0]?.value ?? 0 };
+  return {
+    // Clients get full media URLs, never raw storage keys.
+    rows: rows.map((row) => ({ ...row, image: getMediaUrl(row.image) })),
+    totalCount: totals[0]?.value ?? 0,
+  };
 }
 
 export async function isAdminEmailTaken(email: string, excludeId?: string) {

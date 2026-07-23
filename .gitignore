@@ -45,3 +45,5 @@ yarn-error.log*
 
 # idea files
 .idea
+# local media storage (STORAGE_DRIVER=local)
+/uploads

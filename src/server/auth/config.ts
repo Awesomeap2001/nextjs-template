@@ -7,6 +7,7 @@ import Google from "next-auth/providers/google";
 
 import { ROUTES, USER_SESSION_MAX_AGE } from "@/constants";
 import { db } from "@/server/db";
+import { getMediaUrl } from "@/server/storage";
 import {
   accounts,
   sessions,
@@ -152,8 +153,12 @@ export const authConfig = {
       // (RSC requests can't persist the re-armed claim; worst case they
       // re-check until a route handler/action request writes the cookie.)
       if ((token.sidCheckedAt ?? 0) + SESSION_CHECK_WINDOW > now) return token;
-      const userId = await getValidUserSession(token.sid);
-      if (userId !== token.sub) return null;
+      const valid = await getValidUserSession(token.sid);
+      if (valid?.userId !== token.sub) return null;
+      // The row check already joined the user — refresh the mutable claims,
+      // so name/avatar edits reach the cookie within the trust window.
+      token.name = valid.name;
+      token.picture = valid.image;
       token.sidCheckedAt = now;
       return token;
     },
@@ -161,6 +166,9 @@ export const authConfig = {
     // session for the client/server.
     session: ({ session, token }) => {
       if (token.sub) session.user.id = token.sub;
+      // Token may carry a storage key (credentials/impersonation sign-in) —
+      // the client always gets a full URL. Absolute (OAuth) URLs pass through.
+      session.user.image = getMediaUrl(session.user.image);
       if (token.sid) session.sessionId = token.sid;
       if (token.impersonatedBy) {
         session.user.impersonatedBy = token.impersonatedBy;
