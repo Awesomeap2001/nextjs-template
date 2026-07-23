@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
 import { toast } from "sonner";
 
 import {
@@ -11,6 +10,7 @@ import {
   type AdminActionState,
 } from "@/actions/admin";
 import { api } from "@/lib/api-client";
+import { formatDateTime } from "@/lib/date";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,10 +46,6 @@ async function fetchSessions(adminId?: string): Promise<SessionRow[]> {
 async function unwrap(state: AdminActionState) {
   if (state.error) throw new Error(state.error);
   return state;
-}
-
-function formatDateTime(value: string) {
-  return format(new Date(value), "dd MMM yyyy, hh:mm a");
 }
 
 /**

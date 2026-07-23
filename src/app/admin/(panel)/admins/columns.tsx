@@ -1,6 +1,5 @@
 "use client";
 
-import { format } from "date-fns";
 import {
   MonitorSmartphoneIcon,
   MoreHorizontalIcon,
@@ -9,6 +8,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
+import { formatDateTime } from "@/lib/date";
 import { type ColumnDef } from "@/components/ui/data-table";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -22,11 +22,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { type AdminRow } from "./use-admins";
-
-function formatDateTime(value: unknown) {
-  if (typeof value !== "string") return "—";
-  return format(new Date(value), "dd MMM yyyy, hh:mm a");
-}
 
 export interface AdminRowActions {
   currentAdminId: string;

@@ -1,8 +1,8 @@
 "use client";
 
-import { format } from "date-fns";
 import { EyeIcon, MoreHorizontalIcon, Trash2Icon } from "lucide-react";
 
+import { formatDateTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { type ColumnDef } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
@@ -16,11 +16,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { type ContactMessageRow } from "./use-messages";
-
-function formatDateTime(value: unknown) {
-  if (typeof value !== "string") return "—";
-  return format(new Date(value), "dd MMM yyyy, hh:mm a");
-}
 
 export function StatusBadge({ status }: { status: string }) {
   if (status === "new") return <Badge>New</Badge>;

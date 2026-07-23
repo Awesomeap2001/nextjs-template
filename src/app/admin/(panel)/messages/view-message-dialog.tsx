@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { format } from "date-fns";
 import { ReplyIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { formatDateTime } from "@/lib/date";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -82,7 +82,7 @@ function MessageView({ message }: { message: ContactMessageRow }) {
           </a>
         </div>
         <span className="text-muted-foreground ml-auto text-xs whitespace-nowrap">
-          {format(new Date(message.createdAt), "dd MMM yyyy, hh:mm a")}
+          {formatDateTime(message.createdAt)}
         </span>
       </div>
 
