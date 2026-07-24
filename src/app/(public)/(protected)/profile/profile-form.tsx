@@ -2,13 +2,15 @@
 
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { format, parseISO } from "date-fns";
 import { PencilIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { DatePicker } from "@/components/date-picker";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { ImageDropzone } from "@/components/image-dropzone";
 import { ImagePreviewDialog } from "@/components/image-preview";
@@ -253,10 +255,16 @@ export function SessionsCard() {
   );
 }
 
-export function EditProfileForm({ name }: { name: string }) {
+export function EditProfileForm({
+  name,
+  dob,
+}: {
+  name: string;
+  dob: string | null;
+}) {
   const form = useForm<UpdateProfileInput>({
     resolver: zodResolver(updateProfileSchema),
-    defaultValues: { name },
+    defaultValues: { name, dob: dob ?? undefined },
   });
   const { errors, isSubmitting } = form.formState;
 
@@ -270,7 +278,9 @@ export function EditProfileForm({ name }: { name: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Edit profile</CardTitle>
-        <CardDescription>Update your display name.</CardDescription>
+        <CardDescription>
+          Update your display name and date of birth.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} noValidate>
@@ -283,6 +293,29 @@ export function EditProfileForm({ name }: { name: string }) {
                 {...form.register("name")}
               />
               <FieldError errors={[errors.name]} />
+            </Field>
+
+            <Field data-invalid={!!errors.dob}>
+              <FieldLabel htmlFor="dob">Date of birth</FieldLabel>
+              <Controller
+                control={form.control}
+                name="dob"
+                render={({ field }) => (
+                  <DatePicker
+                    id="dob"
+                    value={field.value ? parseISO(field.value) : undefined}
+                    onChange={(date) =>
+                      field.onChange(
+                        date ? format(date, "yyyy-MM-dd") : undefined,
+                      )
+                    }
+                    disabledDates={{ after: new Date() }}
+                    endMonth={new Date()}
+                    aria-invalid={!!errors.dob}
+                  />
+                )}
+              />
+              <FieldError errors={[errors.dob]} />
             </Field>
 
             <div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { format, parseISO } from "date-fns";
 import {
   BadgeCheckIcon,
   BadgeXIcon,
@@ -76,6 +77,19 @@ export function getColumns(actions: UserRowActions): ColumnDef<AdminUserRow>[] {
       enableSorting: true,
       cell: ({ row }) => (
         <span className="text-muted-foreground">{row.email}</span>
+      ),
+    },
+    {
+      id: "dob",
+      header: "Date of birth",
+      accessorKey: "dob",
+      enableSorting: true,
+      cell: ({ row }) => (
+        <span className="text-muted-foreground whitespace-nowrap">
+          {/* Plain "yyyy-MM-dd" calendar date — formatDateTime would shift it
+              to the app timezone and could show the wrong day */}
+          {row.dob ? format(parseISO(row.dob), "dd MMM yyyy") : "—"}
+        </span>
       ),
     },
     {

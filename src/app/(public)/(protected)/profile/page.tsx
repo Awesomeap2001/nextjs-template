@@ -45,7 +45,7 @@ export default async function ProfilePage() {
         maxImageSizeMb={env.STORAGE_MAX_FILE_SIZE_MB}
       />
 
-      <EditProfileForm name={user.name ?? ""} />
+      <EditProfileForm name={user.name ?? ""} dob={user.dob} />
 
       {/* Password card only applies to credential (email/password) accounts. */}
       {user.passwordHash ? <ChangePasswordForm /> : null}

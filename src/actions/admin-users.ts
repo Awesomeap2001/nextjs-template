@@ -68,6 +68,7 @@ export async function adminUpdateUser(
   await adminUpdateUserRecord(parsed.data.id, {
     name: parsed.data.name,
     email: parsed.data.email,
+    dob: parsed.data.dob ?? null,
     password,
   });
   // A password set by an admin revokes the user's existing sessions.

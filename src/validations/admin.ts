@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { dobSchema } from "@/validations/profile";
+
 /** Admin sign-in form. */
 export const adminLoginSchema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -63,7 +65,7 @@ export const listUsersQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(10),
   sort: z
-    .enum(["name", "email", "emailVerified", "createdAt", "updatedAt"])
+    .enum(["name", "email", "emailVerified", "dob", "createdAt", "updatedAt"])
     .nullish(),
   direction: z.enum(["asc", "desc"]).nullish(),
   search: z.string().trim().max(255).optional(),
@@ -74,6 +76,7 @@ export const listUsersQuerySchema = z.object({
 export const adminCreateUserSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(255),
   email: z.string().email("Enter a valid email"),
+  dob: dobSchema.optional(),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
@@ -85,6 +88,7 @@ export const adminUpdateUserSchema = z.object({
   id: z.string().uuid(),
   name: z.string().trim().min(1, "Name is required").max(255),
   email: z.string().email("Enter a valid email"),
+  dob: dobSchema.optional(),
   password: z
     .literal("")
     .or(

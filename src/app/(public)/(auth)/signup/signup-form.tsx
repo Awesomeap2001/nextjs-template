@@ -1,10 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { format, parseISO } from "date-fns";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { registerUser } from "@/actions/auth";
+import { DatePicker } from "@/components/date-picker";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -58,6 +60,27 @@ export function SignUpForm() {
             {...form.register("email")}
           />
           <FieldError errors={[errors.email]} />
+        </Field>
+
+        <Field data-invalid={!!errors.dob}>
+          <FieldLabel htmlFor="dob">Date of birth (optional)</FieldLabel>
+          <Controller
+            control={form.control}
+            name="dob"
+            render={({ field }) => (
+              <DatePicker
+                id="dob"
+                value={field.value ? parseISO(field.value) : undefined}
+                onChange={(date) =>
+                  field.onChange(date ? format(date, "yyyy-MM-dd") : undefined)
+                }
+                disabledDates={{ after: new Date() }}
+                endMonth={new Date()}
+                aria-invalid={!!errors.dob}
+              />
+            )}
+          />
+          <FieldError errors={[errors.dob]} />
         </Field>
 
         <Field data-invalid={!!errors.password}>

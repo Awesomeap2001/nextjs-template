@@ -17,7 +17,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   if (!parsed.success) {
     throw HttpError.badRequest("Invalid input", parsed.error.flatten());
   }
-  const { name, email, password } = parsed.data;
+  const { name, email, password, dob } = parsed.data;
 
   if (!(await allowAuthAttempt("signup", email))) {
     throw HttpError.tooManyRequests(RATE_LIMIT_MESSAGE);
@@ -27,7 +27,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     throw HttpError.conflict("An account with that email already exists");
   }
 
-  const created = await createUser({ name, email, password });
+  const created = await createUser({ name, email, password, dob });
   if (!created) throw HttpError.internal();
 
   // Best-effort welcome email (with verification link) — never fail sign-up

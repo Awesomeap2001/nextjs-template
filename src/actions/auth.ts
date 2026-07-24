@@ -31,7 +31,7 @@ export async function registerUser(
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  const { name, email, password } = parsed.data;
+  const { name, email, password, dob } = parsed.data;
 
   if (!(await allowAuthAttempt("signup", email))) {
     return { error: RATE_LIMIT_MESSAGE };
@@ -42,7 +42,7 @@ export async function registerUser(
     return { error: "An account with that email already exists" };
   }
 
-  const user = await createUser({ name, email, password });
+  const user = await createUser({ name, email, password, dob });
 
   // Best-effort welcome email (with verification link) — never fail sign-up
   // if email sending fails.

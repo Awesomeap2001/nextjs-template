@@ -53,6 +53,8 @@ export const users = createTable("user", (d) => ({
     withTimezone: true,
   }),
   image: d.varchar({ length: 255 }),
+  // Calendar date ("yyyy-MM-dd"), not a timestamp — a birthday has no timezone.
+  dob: d.date({ mode: "string" }),
   passwordHash: d.varchar({ length: 255 }),
   createdAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
   updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),

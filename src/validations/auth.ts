@@ -1,10 +1,13 @@
 import { z } from "zod";
 
+import { dobSchema } from "@/validations/profile";
+
 /** Schema for the public sign-up form (email + password credentials). */
 export const signUpSchema = z
   .object({
     name: z.string().trim().min(1, "Name is required").max(255),
     email: z.string().email("Enter a valid email"),
+    dob: dobSchema.optional(),
     password: z
       .string()
       .min(8, "Password must be at least 8 characters")

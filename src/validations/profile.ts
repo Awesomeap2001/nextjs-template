@@ -1,8 +1,22 @@
 import { z } from "zod";
 
+/**
+ * Date of birth as a "yyyy-MM-dd" string, never a Date — a calendar date has
+ * no timezone, and serializing a midnight Date across the wire can shift the
+ * day. Shared by the signup and admin user schemas.
+ */
+export const dobSchema = z
+  .string()
+  .date("Enter a valid date")
+  .refine(
+    (v) => new Date(v).getTime() <= Date.now(),
+    "Date of birth can't be in the future",
+  );
+
 /** Editable profile fields. */
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(255),
+  dob: dobSchema.optional(),
 });
 
 /** Change-password form (for credentials users). */

@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 
 import { APP_NAME, ROUTES } from "@/constants";
-import { auth } from "@/server/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -109,9 +108,7 @@ const TREE: Array<{
   { text: "proxy.ts", note: "gates /admin, no DB", indent: 1 },
 ];
 
-export default async function HomePage() {
-  const session = await auth();
-
+export default function HomePage() {
   return (
     <>
       <section className="relative overflow-hidden">
@@ -143,31 +140,15 @@ export default async function HomePage() {
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
-              {session?.user ? (
-                <>
-                  <Button asChild size="lg">
-                    <Link href={ROUTES.profile}>
-                      Your profile
-                      <ArrowRightIcon />
-                    </Link>
-                  </Button>
-                  <p className="text-muted-foreground text-sm">
-                    Signed in as {session.user.email}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <Button asChild size="lg">
-                    <Link href={ROUTES.signUp}>
-                      Get started
-                      <ArrowRightIcon />
-                    </Link>
-                  </Button>
-                  <Button asChild size="lg" variant="outline">
-                    <Link href={ROUTES.signIn}>Sign in</Link>
-                  </Button>
-                </>
-              )}
+              <Button asChild size="lg">
+                <Link href={ROUTES.signUp}>
+                  Get started
+                  <ArrowRightIcon />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline">
+                <Link href={ROUTES.signIn}>Sign in</Link>
+              </Button>
             </div>
           </div>
 
@@ -298,8 +279,8 @@ export default async function HomePage() {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Button asChild size="lg">
-              <Link href={session?.user ? ROUTES.profile : ROUTES.signUp}>
-                {session?.user ? "Your profile" : "Create an account"}
+              <Link href={ROUTES.signUp}>
+                Create an account
                 <ArrowRightIcon />
               </Link>
             </Button>

@@ -2,9 +2,11 @@
 
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { format, parseISO } from "date-fns";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { DatePicker } from "@/components/date-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,6 +35,7 @@ import { useCreateUser, useUpdateUser, type AdminUserRow } from "./use-users";
 interface UserFormValues {
   name: string;
   email: string;
+  dob?: string;
   password: string;
 }
 
@@ -85,6 +88,7 @@ function UserForm({
     defaultValues: {
       name: user?.name ?? "",
       email: user?.email ?? "",
+      dob: user?.dob ?? undefined,
       password: "",
     },
   });
@@ -130,6 +134,27 @@ function UserForm({
             {...form.register("email")}
           />
           <FieldError errors={[errors.email]} />
+        </Field>
+
+        <Field data-invalid={!!errors.dob}>
+          <FieldLabel htmlFor="user-dob">Date of birth (optional)</FieldLabel>
+          <Controller
+            control={form.control}
+            name="dob"
+            render={({ field }) => (
+              <DatePicker
+                id="user-dob"
+                value={field.value ? parseISO(field.value) : undefined}
+                onChange={(date) =>
+                  field.onChange(date ? format(date, "yyyy-MM-dd") : undefined)
+                }
+                disabledDates={{ after: new Date() }}
+                endMonth={new Date()}
+                aria-invalid={!!errors.dob}
+              />
+            )}
+          />
+          <FieldError errors={[errors.dob]} />
         </Field>
 
         <Field data-invalid={!!errors.password}>

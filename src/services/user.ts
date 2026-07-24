@@ -27,6 +27,7 @@ const SORTABLE_USER_COLUMNS = {
   name: users.name,
   email: users.email,
   emailVerified: users.emailVerified,
+  dob: users.dob,
   createdAt: users.createdAt,
   updatedAt: users.updatedAt,
 } as const;
@@ -78,6 +79,7 @@ export async function listUsers(params: ListUsersParams) {
         email: users.email,
         emailVerified: users.emailVerified,
         image: users.image,
+        dob: users.dob,
         createdAt: users.createdAt,
         updatedAt: users.updatedAt,
       })
@@ -126,8 +128,14 @@ export async function isUserEmailTaken(email: string, excludeUserId?: string) {
   return rows.length > 0;
 }
 
-export async function updateUserName(id: string, name: string) {
-  await db.update(users).set({ name }).where(eq(users.id, id));
+export async function updateUserProfile(
+  id: string,
+  input: { name: string; dob: string | null },
+) {
+  await db
+    .update(users)
+    .set({ name: input.name, dob: input.dob })
+    .where(eq(users.id, id));
 }
 
 /** Set (or clear) the user's avatar. `image` is a storage key, not a URL. */
@@ -154,16 +162,17 @@ export async function softDeleteUser(id: string) {
     .where(and(eq(users.id, id), isNull(users.deletedAt)));
 }
 
-/** Admin edit: name + email, and optionally a new password. */
+/** Admin edit: name + email + dob, and optionally a new password. */
 export async function adminUpdateUser(
   id: string,
-  input: { name: string; email: string; password?: string },
+  input: { name: string; email: string; dob: string | null; password?: string },
 ) {
   await db
     .update(users)
     .set({
       name: input.name,
       email: input.email,
+      dob: input.dob,
       ...(input.password ? { passwordHash: hashPassword(input.password) } : {}),
     })
     .where(eq(users.id, id));
@@ -181,6 +190,7 @@ export async function createUser(input: {
   name: string;
   email: string;
   password: string;
+  dob?: string;
   emailVerified?: boolean;
 }) {
   const [user] = await db
@@ -188,6 +198,7 @@ export async function createUser(input: {
     .values({
       name: input.name,
       email: input.email,
+      dob: input.dob,
       passwordHash: hashPassword(input.password),
       emailVerified: input.emailVerified ? new Date() : undefined,
     })

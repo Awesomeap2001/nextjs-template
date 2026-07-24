@@ -29,6 +29,7 @@ export interface AdminUserRow {
   email: string;
   emailVerified: string | null;
   image: string | null;
+  dob: string | null;
   createdAt: string;
   updatedAt: string | null;
   [key: string]: unknown;

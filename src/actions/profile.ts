@@ -9,8 +9,8 @@ import { verifyPassword } from "@/server/auth/password";
 import {
   deleteUser,
   getUserById,
-  updateUserName,
   updateUserPassword,
+  updateUserProfile,
 } from "@/services/user";
 import { deleteUserSessions } from "@/services/user-session";
 import {
@@ -25,7 +25,7 @@ export interface ProfileActionState {
   success?: string;
 }
 
-/** Update the signed-in user's display name. */
+/** Update the signed-in user's display name and date of birth. */
 export async function updateProfile(
   input: UpdateProfileInput,
 ): Promise<ProfileActionState> {
@@ -37,7 +37,10 @@ export async function updateProfile(
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  await updateUserName(session.user.id, parsed.data.name);
+  await updateUserProfile(session.user.id, {
+    name: parsed.data.name,
+    dob: parsed.data.dob ?? null,
+  });
   // Refresh the JWT so the header (and any `auth()` reader) shows the new name.
   await updateSession({ user: { name: parsed.data.name } });
   // Header lives in the shared layout, so revalidate the layout, not just /profile.
