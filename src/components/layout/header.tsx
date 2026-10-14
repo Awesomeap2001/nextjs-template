@@ -3,6 +3,7 @@ import Link from "next/link";
 import { auth } from "@/server/auth";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/layout/user-menu";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { APP_INITIALS, APP_NAME } from "@/constants";
 
 const navLinks = [{ href: "/", label: "Home" }];
@@ -30,6 +31,7 @@ export async function Header() {
         </div>
 
         <div className="flex items-center gap-2">
+          <ThemeToggle />
           {session?.user ? (
             <UserMenu
               name={session.user.name}

@@ -4,6 +4,7 @@ import { APP_NAME } from "@/constants";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { AdminUserMenu } from "@/components/admin/admin-user-menu";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Separator } from "@/components/ui/separator";
 import {
   SidebarInset,
@@ -45,14 +46,17 @@ export default async function AdminPanelLayout({
             />
             <AdminBreadcrumb />
           </div>
-          <AdminUserMenu
-            name={admin?.name}
-            email={session.email}
-            role={session.role}
-            totpEnabled={!!admin?.totpEnabledAt}
-            imageUrl={getMediaUrl(admin?.image)}
-            maxImageSizeMb={env.STORAGE_MAX_FILE_SIZE_MB}
-          />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <AdminUserMenu
+              name={admin?.name}
+              email={session.email}
+              role={session.role}
+              totpEnabled={!!admin?.totpEnabledAt}
+              imageUrl={getMediaUrl(admin?.image)}
+              maxImageSizeMb={env.STORAGE_MAX_FILE_SIZE_MB}
+            />
+          </div>
         </header>
         <main className="flex-1 p-4 md:p-8">{children}</main>
       </SidebarInset>
