@@ -295,3 +295,58 @@ export const adminPasswordResetTokens = createTable(
   }),
   (t) => [index("aprt_admin_id_idx").on(t.adminId)],
 );
+
+/**
+ * Blog posts, authored by admins. `content` is HTML sanitized server-side at
+ * write time; inline images are stored as `media://<key>` and mapped to URLs
+ * on read, so switching storage drivers never breaks old posts.
+ */
+export const blogPosts = createTable(
+  "blog_post",
+  (d) => ({
+    id: d
+      .uuid()
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    slug: d.varchar({ length: 200 }).notNull().unique(),
+    title: d.varchar({ length: 200 }).notNull(),
+    excerpt: d.varchar({ length: 300 }).notNull(),
+    content: d.text().notNull(),
+    coverImage: d.varchar({ length: 255 }),
+    status: d.varchar({ length: 20 }).notNull().default("draft"),
+    // Set on first publish and kept on re-publish, so the public date is stable.
+    publishedAt: d.timestamp({ withTimezone: true }),
+    readingMinutes: d.integer().notNull().default(1),
+    authorId: d.uuid().references(() => admins.id, { onDelete: "set null" }),
+    createdAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+  }),
+  (t) => [index("blog_post_status_published_idx").on(t.status, t.publishedAt)],
+);
+
+export const blogTags = createTable("blog_tag", (d) => ({
+  id: d
+    .uuid()
+    .primaryKey()
+    .$defaultFn(() => uuidv7()),
+  name: d.varchar({ length: 50 }).notNull(),
+  slug: d.varchar({ length: 60 }).notNull().unique(),
+}));
+
+export const blogPostTags = createTable(
+  "blog_post_tag",
+  (d) => ({
+    postId: d
+      .uuid()
+      .notNull()
+      .references(() => blogPosts.id, { onDelete: "cascade" }),
+    tagId: d
+      .uuid()
+      .notNull()
+      .references(() => blogTags.id, { onDelete: "cascade" }),
+  }),
+  (t) => [
+    primaryKey({ columns: [t.postId, t.tagId] }),
+    index("blog_post_tag_tag_id_idx").on(t.tagId),
+  ],
+);

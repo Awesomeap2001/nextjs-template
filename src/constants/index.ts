@@ -69,11 +69,13 @@ export const ROUTES = {
   profile: "/profile",
   admin: "/admin",
   adminUsers: "/admin/users",
+  adminBlog: "/admin/blog",
   adminLogin: "/admin/login",
   adminForgotPassword: "/admin/forgot-password",
   adminResetPassword: "/admin/reset-password",
   about: "/about",
   contact: "/contact",
+  blog: "/blog",
   privacyPolicy: "/privacy-policy",
   terms: "/terms",
   cookiePolicy: "/cookie-policy",
@@ -84,3 +86,6 @@ export const LEGAL_LAST_UPDATED = "17 July 2026";
 
 /** Contact address referenced in legal copy. */
 export const SUPPORT_EMAIL = "support@example.com";
+
+/** Public blog grid page size — divisible by 2, 3 and 4 so grid rows stay full. */
+export const BLOG_PAGE_SIZE = 12;

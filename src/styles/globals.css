@@ -5,7 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif,
+  --font-sans:
+    var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 
@@ -128,10 +129,215 @@
   body {
     @apply bg-background text-foreground;
   }
-  button:not(:disabled), [role="button"]:not(:disabled) {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
     cursor: pointer;
   }
   html {
     @apply font-sans;
   }
+}
+
+/*
+ * Rich text (blog posts) — ONE stylesheet shared by the editor and the public
+ * post page, so what admins type is exactly what readers see. Mirrors the
+ * legal pages' rhythm: muted body, leading-7, space-y-3 blocks, space-y-1 lists.
+ */
+/* Palette from lib/rich-text-colors.ts. Text: Tailwind 600 light / 400 dark. Highlights: 200 light / 500 at 30% dark (a vivid tint, not a dim solid). */
+:root {
+  --rich-text-red: oklch(0.577 0.245 27.325);
+  --rich-text-orange: oklch(0.646 0.222 41.116);
+  --rich-text-amber: oklch(0.666 0.179 58.318);
+  --rich-text-green: oklch(0.627 0.194 149.214);
+  --rich-text-blue: oklch(0.546 0.245 262.881);
+  --rich-text-purple: oklch(0.558 0.288 302.321);
+  --rich-text-pink: oklch(0.592 0.249 0.584);
+  --rich-text-bg-red: oklch(0.885 0.062 18.334);
+  --rich-text-bg-orange: oklch(0.901 0.076 70.697);
+  --rich-text-bg-amber: oklch(0.924 0.12 95.746);
+  --rich-text-bg-green: oklch(0.925 0.084 155.995);
+  --rich-text-bg-blue: oklch(0.882 0.059 254.128);
+  --rich-text-bg-purple: oklch(0.902 0.063 306.703);
+  --rich-text-bg-pink: oklch(0.899 0.061 343.231);
+}
+.dark {
+  --rich-text-red: oklch(0.704 0.191 22.216);
+  --rich-text-orange: oklch(0.75 0.183 55.934);
+  --rich-text-amber: oklch(0.828 0.189 84.429);
+  --rich-text-green: oklch(0.792 0.209 151.711);
+  --rich-text-blue: oklch(0.707 0.165 254.624);
+  --rich-text-purple: oklch(0.714 0.203 305.504);
+  --rich-text-pink: oklch(0.718 0.202 349.761);
+  --rich-text-bg-red: oklch(0.637 0.237 25.331 / 0.3);
+  --rich-text-bg-orange: oklch(0.705 0.213 47.604 / 0.3);
+  --rich-text-bg-amber: oklch(0.769 0.188 70.08 / 0.3);
+  --rich-text-bg-green: oklch(0.723 0.219 149.579 / 0.3);
+  --rich-text-bg-blue: oklch(0.623 0.214 259.815 / 0.3);
+  --rich-text-bg-purple: oklch(0.627 0.265 303.9 / 0.3);
+  --rich-text-bg-pink: oklch(0.656 0.241 354.308 / 0.3);
+}
+
+@layer components {
+  .rich-text {
+    color: var(--muted-foreground);
+    line-height: 1.75;
+    overflow-wrap: break-word;
+
+    & > * + * {
+      margin-top: 0.75rem;
+    }
+    & > :first-child {
+      margin-top: 0;
+    }
+
+    & :is(h2, h3, h4) {
+      color: var(--foreground);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.4;
+    }
+    & h2 {
+      font-size: 1.25rem;
+    }
+    & h3 {
+      font-size: 1.125rem;
+    }
+    & h4 {
+      font-size: 1rem;
+    }
+    & > * + h2 {
+      margin-top: 2.5rem;
+    }
+    & > * + h3 {
+      margin-top: 2rem;
+    }
+    & > * + h4 {
+      margin-top: 1.5rem;
+    }
+
+    & strong {
+      color: var(--foreground);
+      font-weight: 600;
+    }
+    & a {
+      color: var(--foreground);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    /* Tiptap nests the color span outside bold/link marks — let the chosen color win. */
+    & span[style] :is(strong, a) {
+      color: inherit;
+    }
+    /* Muted body text is too faint on a tint; an inline text color (higher priority) still wins. */
+    & span[style*="background-color"] {
+      color: var(--foreground);
+      border-radius: 0.2em;
+      padding: 0.1em 0.2em;
+      box-decoration-break: clone;
+    }
+
+    & :is(ul, ol) {
+      padding-left: 1.25rem;
+    }
+    & ul {
+      list-style: disc;
+    }
+    & ol {
+      list-style: decimal;
+    }
+    & li + li,
+    & li > :is(ul, ol) {
+      margin-top: 0.25rem;
+    }
+    /* Tiptap wraps each item's text in <p>; without this every item gets paragraph spacing. */
+    & li > p {
+      margin: 0;
+    }
+    & li::marker {
+      color: color-mix(in oklab, var(--muted-foreground) 70%, transparent);
+    }
+
+    & blockquote {
+      position: relative;
+      border-left: 4px solid var(--foreground);
+      border-radius: 0 calc(var(--radius) - 2px) calc(var(--radius) - 2px) 0;
+      background: color-mix(in oklab, var(--muted) 60%, transparent);
+      padding: 1rem 3rem 1rem 1.25rem;
+      color: var(--foreground);
+      font-size: 1.0625rem;
+      font-style: italic;
+
+      & > * + * {
+        margin-top: 0.5rem;
+      }
+      /* Decorative only; the right padding keeps text clear of it. */
+      &::before {
+        content: "“";
+        position: absolute;
+        top: 0.25rem;
+        right: 0.75rem;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 3.5rem;
+        font-style: normal;
+        line-height: 1;
+        color: var(--muted-foreground);
+        opacity: 0.35;
+        pointer-events: none;
+      }
+    }
+
+    & code {
+      background: var(--muted);
+      color: var(--foreground);
+      border-radius: 0.25rem;
+      padding: 0.125rem 0.375rem;
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-size: 0.875em;
+    }
+    & pre {
+      background: var(--muted);
+      border-radius: calc(var(--radius) - 2px);
+      padding: 0.875rem 1rem;
+      overflow-x: auto;
+      font-size: 0.875rem;
+      line-height: 1.6;
+
+      & code {
+        background: none;
+        padding: 0;
+        font-size: inherit;
+      }
+    }
+
+    & hr {
+      border-color: var(--border);
+      margin-block: 2rem;
+    }
+
+    & img {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) - 2px);
+    }
+    & > img,
+    & > * + img,
+    & > blockquote,
+    & > * + blockquote {
+      margin-block: 1.5rem;
+    }
+  }
+}
+
+/* Tiptap placeholder (the Placeholder extension sets data-placeholder on the empty node). */
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--muted-foreground);
+}
+
+.tiptap img.ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
 }

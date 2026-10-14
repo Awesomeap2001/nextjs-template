@@ -4,9 +4,12 @@ import { auth } from "@/server/auth";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/layout/user-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { APP_INITIALS, APP_NAME } from "@/constants";
+import { APP_INITIALS, APP_NAME, ROUTES } from "@/constants";
 
-const navLinks = [{ href: "/", label: "Home" }];
+const navLinks = [
+  { href: ROUTES.home, label: "Home" },
+  { href: ROUTES.blog, label: "Blog" },
+];
 
 export async function Header() {
   const session = await auth();
