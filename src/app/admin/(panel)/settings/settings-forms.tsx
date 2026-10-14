@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { formatDistanceToNow } from "date-fns";
 import { KeyRoundIcon, LockIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, type Resolver } from "react-hook-form";
@@ -23,6 +22,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { formatTimeAgo } from "@/lib/date";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -201,7 +201,7 @@ function CategoryCard({
                 Unsaved changes
               </span>
             ) : lastUpdated ? (
-              `Last updated ${formatDistanceToNow(lastUpdated, { addSuffix: true })}`
+              `Last updated ${formatTimeAgo(lastUpdated)}`
             ) : (
               "Using defaults"
             )}

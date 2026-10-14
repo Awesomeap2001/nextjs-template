@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { DataTable, type SortDirection } from "@/components/ui/data-table";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/search-input";
 import {
   Select,
   SelectContent,
@@ -182,12 +182,10 @@ export function MessagesTable() {
       <AdminHeader title="Messages" />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Input
+        <SearchInput
           placeholder="Search messages…"
           value={table.search}
-          onChange={(e) =>
-            dispatch({ type: "setSearch", search: e.target.value })
-          }
+          onValueChange={(search) => dispatch({ type: "setSearch", search })}
           className="w-full sm:w-64"
         />
         <div className="flex items-center gap-2">
