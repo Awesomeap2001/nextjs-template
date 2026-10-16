@@ -1,6 +1,7 @@
 import "@/styles/globals.css";
 
 import { type Metadata } from "next";
+import { headers } from "next/headers";
 import { Geist, Inter } from "next/font/google";
 import { APP_DESCRIPTION, APP_NAME, APP_URL } from "@/constants";
 import { cn } from "@/lib/utils";
@@ -36,9 +37,13 @@ const geist = Geist({
   variable: "--font-geist-sans",
 });
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // Set per request by proxy.ts. Reading headers also keeps every route dynamic,
+  // which the nonce requires — a prerendered page would ship without it.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <html
       lang="en"
@@ -46,7 +51,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body suppressHydrationWarning>
-        <AppProviders>{children}</AppProviders>
+        <AppProviders nonce={nonce}>{children}</AppProviders>
       </body>
     </html>
   );

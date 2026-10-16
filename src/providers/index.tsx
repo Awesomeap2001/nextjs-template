@@ -10,13 +10,21 @@ import { ThemeProvider } from "./theme-provider";
  * client, tooltips, etc.). Mounted once in the root layout. Add new providers
  * here instead of nesting them directly in `layout.tsx`.
  */
-export function AppProviders({ children }: { children: ReactNode }) {
+export function AppProviders({
+  children,
+  nonce,
+}: {
+  children: ReactNode;
+  /** CSP nonce from proxy.ts — next-themes' inline anti-flash script needs it. */
+  nonce?: string;
+}) {
   return (
     <ThemeProvider
       attribute="class"
       defaultTheme="system"
       enableSystem
       disableTransitionOnChange
+      nonce={nonce}
     >
       <QueryProvider>
         <TooltipProvider>
