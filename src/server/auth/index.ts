@@ -11,6 +11,10 @@ const {
   unstable_update: updateSession,
 } = NextAuth(authConfig);
 
-const auth = cache(uncachedAuth);
+// On a server config error (e.g. UntrustedHost) Auth.js resolves to its error body, not null.
+const auth = cache(async () => {
+  const session = await uncachedAuth();
+  return session?.user ? session : null;
+});
 
 export { auth, handlers, signIn, signOut, updateSession };

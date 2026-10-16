@@ -99,25 +99,26 @@ Go to **http://localhost:3000/admin/login**. While no admin exists, this page sh
 
 Defined in `.env.example` and validated at startup by `src/lib/env.js`. The app refuses to start with an invalid value. Set `SKIP_ENV_VALIDATION=1` to skip validation, for example during a Docker build.
 
-| Variable                                                             | Required   | Description                                                                                                                         |
-| -------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                       | ✅         | PostgreSQL connection string.                                                                                                       |
-| `AUTH_SECRET`                                                        | ✅ in prod | Signs sessions and tokens. At least 32 characters in production.                                                                    |
-| `NEXT_PUBLIC_APP_URL`                                                | ✅ in prod | Public base URL. Used in emails, Open Graph images, the sitemap and media URLs. Defaults to `http://localhost:3000` in development. |
-| `NEXT_PUBLIC_APP_TIMEZONE`                                           |            | IANA timezone that every date is displayed in, such as `Asia/Kolkata`. Defaults to `UTC`.                                           |
-| `SETTINGS_ENCRYPTION_KEY`                                            |            | Encrypts secret app settings (min 32 characters). Falls back to `AUTH_SECRET`.                                                      |
-| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET`                              |            | Enables Google sign-in when both are set.                                                                                           |
-| `AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET`                              |            | Enables GitHub sign-in when both are set.                                                                                           |
-| `AUTH_DISCORD_ID` / `AUTH_DISCORD_SECRET`                            |            | Enables Discord sign-in when both are set.                                                                                          |
-| `STORAGE_DRIVER`                                                     |            | `local` (default) or `s3`.                                                                                                          |
-| `STORAGE_LOCAL_DIR`                                                  |            | Upload folder for the local driver. Defaults to `uploads` (gitignored).                                                             |
-| `STORAGE_IMAGE_QUALITY`                                              |            | WebP quality, 1–100. Defaults to `80`.                                                                                              |
-| `STORAGE_IMAGE_MAX_DIMENSION`                                        |            | Longest edge in pixels. Defaults to `1920`.                                                                                         |
-| `STORAGE_MAX_FILE_SIZE_MB`                                           |            | Upload size limit. Defaults to `5`.                                                                                                 |
-| `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | for `s3`   | Bucket credentials.                                                                                                                 |
-| `S3_ENDPOINT`                                                        |            | For S3-compatible stores such as Cloudflare R2 or MinIO.                                                                            |
-| `S3_PUBLIC_URL`                                                      |            | Public base URL for objects, such as a CDN.                                                                                         |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`  |            | Outgoing email. Leave `SMTP_HOST` empty to disable sending.                                                                         |
+| Variable                                                             | Required   | Description                                                                                                                               |
+| -------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                       | ✅         | PostgreSQL connection string.                                                                                                             |
+| `AUTH_SECRET`                                                        | ✅ in prod | Signs sessions and tokens. At least 32 characters in production.                                                                          |
+| `AUTH_TRUST_HOST`                                                    | ✅ in prod | `true` lets Auth.js trust the `Host` header. Required for `next start` outside Vercel, or every session check fails with `UntrustedHost`. |
+| `NEXT_PUBLIC_APP_URL`                                                | ✅ in prod | Public base URL. Used in emails, Open Graph images, the sitemap and media URLs. Defaults to `http://localhost:3000` in development.       |
+| `NEXT_PUBLIC_APP_TIMEZONE`                                           |            | IANA timezone that every date is displayed in, such as `Asia/Kolkata`. Defaults to `UTC`.                                                 |
+| `SETTINGS_ENCRYPTION_KEY`                                            |            | Encrypts secret app settings (min 32 characters). Falls back to `AUTH_SECRET`.                                                            |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET`                              |            | Enables Google sign-in when both are set.                                                                                                 |
+| `AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET`                              |            | Enables GitHub sign-in when both are set.                                                                                                 |
+| `AUTH_DISCORD_ID` / `AUTH_DISCORD_SECRET`                            |            | Enables Discord sign-in when both are set.                                                                                                |
+| `STORAGE_DRIVER`                                                     |            | `local` (default) or `s3`.                                                                                                                |
+| `STORAGE_LOCAL_DIR`                                                  |            | Upload folder for the local driver. Defaults to `uploads` (gitignored).                                                                   |
+| `STORAGE_IMAGE_QUALITY`                                              |            | WebP quality, 1–100. Defaults to `80`.                                                                                                    |
+| `STORAGE_IMAGE_MAX_DIMENSION`                                        |            | Longest edge in pixels. Defaults to `1920`.                                                                                               |
+| `STORAGE_MAX_FILE_SIZE_MB`                                           |            | Upload size limit. Defaults to `5`.                                                                                                       |
+| `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | for `s3`   | Bucket credentials.                                                                                                                       |
+| `S3_ENDPOINT`                                                        |            | For S3-compatible stores such as Cloudflare R2 or MinIO.                                                                                  |
+| `S3_PUBLIC_URL`                                                      |            | Public base URL for objects, such as a CDN.                                                                                               |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`  |            | Outgoing email. Leave `SMTP_HOST` empty to disable sending.                                                                               |
 
 For OAuth, set each provider's callback URL to `<NEXT_PUBLIC_APP_URL>/api/auth/callback/<provider>`, for example `http://localhost:3000/api/auth/callback/google`.
 
@@ -215,7 +216,7 @@ Call `audit({ action, actor, target, metadata })` after any admin change or secu
 
 ## Deploying to production
 
-1. **Environment:** set `AUTH_SECRET` (32+ characters), `NEXT_PUBLIC_APP_URL` (your real `https://` URL) and `DATABASE_URL`.
+1. **Environment:** set `AUTH_SECRET` (32+ characters), `AUTH_TRUST_HOST=true` (behind a reverse proxy that sets `Host`/`X-Forwarded-Host`), `NEXT_PUBLIC_APP_URL` (your real `https://` URL) and `DATABASE_URL`.
 2. **Database:** use migrations instead of `db:push` once real data exists:
    ```bash
    npm run db:generate   # creates SQL in ./drizzle; review and commit it
