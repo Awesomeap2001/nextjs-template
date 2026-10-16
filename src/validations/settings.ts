@@ -14,6 +14,11 @@ export const SETTING_CATEGORIES = [
     description: "Site-wide behavior and public-facing content.",
   },
   {
+    id: "security",
+    label: "Security",
+    description: "Auditing and data retention.",
+  },
+  {
     id: "integrations",
     label: "Integrations",
     description: "Third-party services and API credentials.",
@@ -22,7 +27,7 @@ export const SETTING_CATEGORIES = [
 
 export type SettingCategoryId = (typeof SETTING_CATEGORIES)[number]["id"];
 
-type SettingInput = "text" | "textarea" | "switch" | "password";
+type SettingInput = "text" | "textarea" | "number" | "switch" | "password";
 
 interface SettingDefShape {
   label: string;
@@ -64,6 +69,19 @@ export const SETTINGS = {
     input: "text",
     schema: z.string().trim().max(120, "Keep it under 120 characters"),
     default: "",
+  }),
+  auditLogRetentionDays: defineSetting({
+    label: "Audit log retention (days)",
+    description:
+      "Entries older than this can be purged from the audit log. 0 keeps them forever.",
+    category: "security",
+    input: "number",
+    schema: z
+      .number({ invalid_type_error: "Enter a number of days" })
+      .int("Whole days only")
+      .min(0, "Can't be negative")
+      .max(3650, "At most 10 years"),
+    default: 365,
   }),
   googleAnalyticsId: defineSetting({
     label: "Google Analytics ID",

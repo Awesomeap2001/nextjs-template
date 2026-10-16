@@ -1,6 +1,7 @@
 "use server";
 
 import { logger } from "@/lib/logger";
+import { adminActor, audit, diffFields } from "@/server/audit";
 import { requireAdmin } from "@/server/auth/admin";
 import {
   adminUpdateUser as adminUpdateUserRecord,
@@ -27,7 +28,7 @@ export interface AdminUserActionState {
 export async function adminCreateUser(
   input: AdminCreateUserInput,
 ): Promise<AdminUserActionState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
 
   const parsed = adminCreateUserSchema.safeParse(input);
   if (!parsed.success) {
@@ -41,13 +42,20 @@ export async function adminCreateUser(
   // Admin vouches for the address — no verification flow needed.
   const user = await createUser({ ...parsed.data, emailVerified: true });
   logger.info("Admin created user", { userId: user?.id });
+  if (user) {
+    await audit({
+      action: "user.create",
+      actor: adminActor(admin),
+      target: { type: "user", id: user.id, label: user.email },
+    });
+  }
   return { success: `User "${parsed.data.email}" created` };
 }
 
 export async function adminUpdateUser(
   input: AdminUpdateUserInput,
 ): Promise<AdminUserActionState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
 
   const parsed = adminUpdateUserSchema.safeParse(input);
   if (!parsed.success) {
@@ -73,6 +81,19 @@ export async function adminUpdateUser(
   });
   // A password set by an admin revokes the user's existing sessions.
   if (password) await deleteUserSessions(parsed.data.id);
+  await audit({
+    action: "user.update",
+    actor: adminActor(admin),
+    target: { type: "user", id: user.id, label: user.email },
+    metadata: {
+      changes: diffFields(
+        user,
+        { ...parsed.data, dob: parsed.data.dob ?? null },
+        ["name", "email", "dob"],
+      ),
+      ...(password && { passwordSet: true }),
+    },
+  });
   return { success: "User updated" };
 }
 
@@ -88,6 +109,11 @@ export async function adminDeleteUser(
   await softDeleteUser(id);
   await deleteUserSessions(id);
   logger.info("Admin soft-deleted user", { adminId: admin.id, userId: id });
+  await audit({
+    action: "user.delete",
+    actor: adminActor(admin),
+    target: { type: "user", id, label: user.email },
+  });
   return { success: `User "${user.email}" deleted` };
 }
 
@@ -95,12 +121,17 @@ export async function adminSetUserVerified(
   id: string,
   verified: boolean,
 ): Promise<AdminUserActionState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
 
   const user = await getUserById(id);
   if (!user) return { error: "User not found" };
 
   await setUserEmailVerified(id, verified);
+  await audit({
+    action: verified ? "user.verify" : "user.unverify",
+    actor: adminActor(admin),
+    target: { type: "user", id, label: user.email },
+  });
   return {
     success: verified ? "User marked as verified" : "User marked as unverified",
   };

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { ROUTES } from "@/constants";
+import { audit, diffFields, userActor } from "@/server/audit";
 import { auth, signOut, updateSession } from "@/server/auth";
 import { verifyPassword } from "@/server/auth/password";
 import {
@@ -37,10 +38,17 @@ export async function updateProfile(
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  await updateUserProfile(session.user.id, {
-    name: parsed.data.name,
-    dob: parsed.data.dob ?? null,
-  });
+  const before = await getUserById(session.user.id);
+  const next = { name: parsed.data.name, dob: parsed.data.dob ?? null };
+  await updateUserProfile(session.user.id, next);
+  if (before) {
+    await audit({
+      action: "user.profile_update",
+      actor: userActor(session.user),
+      target: { type: "user", id: before.id, label: before.email },
+      metadata: { changes: diffFields(before, next, ["name", "dob"]) },
+    });
+  }
   // Refresh the JWT so the header (and any `auth()` reader) shows the new name.
   await updateSession({ user: { name: parsed.data.name } });
   // Header lives in the shared layout, so revalidate the layout, not just /profile.
@@ -74,6 +82,11 @@ export async function changePassword(
   await updateUserPassword(user.id, parsed.data.newPassword);
   // Revoke everywhere except this session — the caller stays signed in.
   await deleteUserSessions(user.id, session.sessionId);
+  await audit({
+    action: "user.password_change",
+    actor: userActor(session.user),
+    target: { type: "user", id: user.id, label: user.email },
+  });
   return { success: "Password changed. Other devices have been signed out." };
 }
 
@@ -86,6 +99,15 @@ export async function signOutOtherDevices(): Promise<ProfileActionState> {
   }
 
   await deleteUserSessions(session.user.id, session.sessionId);
+  await audit({
+    action: "user.sessions_revoke_others",
+    actor: userActor(session.user),
+    target: {
+      type: "user",
+      id: session.user.id,
+      label: session.user.email,
+    },
+  });
   return { success: "Signed out on all other devices." };
 }
 
@@ -97,5 +119,14 @@ export async function deleteAccount(): Promise<void> {
   if (session.user.impersonatedBy) redirect(ROUTES.profile);
 
   await deleteUser(session.user.id);
+  await audit({
+    action: "user.account_delete",
+    actor: userActor(session.user),
+    target: {
+      type: "user",
+      id: session.user.id,
+      label: session.user.email,
+    },
+  });
   await signOut({ redirectTo: ROUTES.home });
 }

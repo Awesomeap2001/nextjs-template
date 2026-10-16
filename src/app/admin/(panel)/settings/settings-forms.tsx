@@ -2,7 +2,12 @@
 
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { KeyRoundIcon, LockIcon, SlidersHorizontalIcon } from "lucide-react";
+import {
+  KeyRoundIcon,
+  LockIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { toast } from "sonner";
@@ -50,13 +55,14 @@ import {
   type SettingKey,
 } from "@/validations/settings";
 
-type FormValues = Record<string, string | boolean>;
+type FormValues = Record<string, string | number | boolean>;
 
 const CATEGORY_ICONS: Record<
   SettingCategoryId,
   React.ComponentType<{ className?: string }>
 > = {
   general: SlidersHorizontalIcon,
+  security: ShieldCheckIcon,
   integrations: KeyRoundIcon,
 };
 
@@ -112,11 +118,13 @@ function defaultValuesFor(
   rowByKey: Map<SettingKey, AdminSettingRow>,
 ): FormValues {
   return Object.fromEntries(
-    keys.map((key): [string, string | boolean] => {
+    keys.map((key): [string, string | number | boolean] => {
       const def = SETTINGS[key];
       if (def.secret) return [key, ""];
       const value = rowByKey.get(key)?.value ?? def.default;
-      if (typeof value === "boolean") return [key, value];
+      if (typeof value === "boolean" || typeof value === "number") {
+        return [key, value];
+      }
       return [key, typeof value === "string" ? value : ""];
     }),
   );
@@ -322,6 +330,21 @@ function SettingField({
           rows={3}
           aria-invalid={!!error}
           {...form.register(settingKey)}
+        />
+      ) : def.input === "number" ? (
+        <Input
+          id={id}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          step={1}
+          aria-invalid={!!error}
+          // Block the sign/exponent keys — "-", "+", "e" would let a negative or 1e3 through.
+          onKeyDown={(event) => {
+            if (["-", "+", "e", "E"].includes(event.key))
+              event.preventDefault();
+          }}
+          {...form.register(settingKey, { valueAsNumber: true })}
         />
       ) : (
         <Input

@@ -1,15 +1,18 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
+import Link from "next/link";
 import {
   BadgeCheckIcon,
   BadgeXIcon,
+  HistoryIcon,
   MoreHorizontalIcon,
   PencilIcon,
   Trash2Icon,
   VenetianMaskIcon,
 } from "lucide-react";
 
+import { auditLogHref } from "@/constants/audit";
 import { formatDateTime } from "@/lib/date";
 import { type ColumnDef } from "@/components/ui/data-table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -154,6 +157,17 @@ export function getColumns(actions: UserRowActions): ColumnDef<AdminUserRow>[] {
                   Impersonate
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem asChild>
+                <Link
+                  href={auditLogHref(
+                    { targetType: "user", targetId: row.id },
+                    row.email,
+                  )}
+                >
+                  <HistoryIcon />
+                  View activity
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"

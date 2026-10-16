@@ -350,3 +350,35 @@ export const blogPostTags = createTable(
     index("blog_post_tag_tag_id_idx").on(t.tagId),
   ],
 );
+
+/**
+ * Append-only record of admin actions and security events. Deliberately no
+ * foreign keys: entries must outlive the users/admins/posts they mention, so
+ * ids are kept alongside label snapshots (email/title at the time).
+ */
+export const auditLogs = createTable(
+  "audit_log",
+  (d) => ({
+    id: d
+      .uuid()
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    action: d.varchar({ length: 64 }).notNull(),
+    actorType: d.varchar({ length: 16 }).notNull(),
+    actorId: d.uuid(),
+    actorLabel: d.varchar({ length: 255 }),
+    targetType: d.varchar({ length: 32 }),
+    targetId: d.varchar({ length: 100 }),
+    targetLabel: d.varchar({ length: 255 }),
+    metadata: d.jsonb().$type<Record<string, unknown>>(),
+    ip: d.varchar({ length: 64 }),
+    userAgent: d.varchar({ length: 512 }),
+    createdAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    index("audit_log_created_at_idx").on(t.createdAt),
+    index("audit_log_actor_idx").on(t.actorId, t.createdAt),
+    index("audit_log_target_idx").on(t.targetType, t.targetId, t.createdAt),
+    index("audit_log_action_idx").on(t.action, t.createdAt),
+  ],
+);

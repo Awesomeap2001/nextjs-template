@@ -7,6 +7,7 @@ import { APP_URL, ROUTES } from "@/constants";
 import { logger } from "@/lib/logger";
 import { sendWelcomeEmail } from "@/services/email";
 import { signIn, signOut } from "@/server/auth";
+import { anonymousActor, audit, userActor } from "@/server/audit";
 import { isOAuthProviderEnabled } from "@/server/auth/oauth";
 import { allowAuthAttempt, RATE_LIMIT_MESSAGE } from "@/server/rate-limit";
 import { createEmailVerificationToken } from "@/services/email-verification";
@@ -43,6 +44,13 @@ export async function registerUser(
   }
 
   const user = await createUser({ name, email, password, dob });
+  if (user) {
+    await audit({
+      action: "user.signup",
+      actor: userActor(user),
+      metadata: { method: "credentials" },
+    });
+  }
 
   // Best-effort welcome email (with verification link) — never fail sign-up
   // if email sending fails.
@@ -82,6 +90,11 @@ export async function authenticate(
   }
 
   if (!(await allowAuthAttempt("signin", parsed.data.email))) {
+    await audit({
+      action: "user.login_failed",
+      actor: anonymousActor(parsed.data.email),
+      metadata: { reason: "rate_limited" },
+    });
     return { error: RATE_LIMIT_MESSAGE };
   }
 

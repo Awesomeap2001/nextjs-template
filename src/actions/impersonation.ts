@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 
 import { ROUTES } from "@/constants";
 import { logger } from "@/lib/logger";
+import { adminActor, audit } from "@/server/audit";
 import { auth } from "@/server/auth";
-import { requireAdmin } from "@/server/auth/admin";
+import { getAdminSession, requireAdmin } from "@/server/auth/admin";
 import {
   clearImpersonation,
   startImpersonation,
@@ -30,6 +31,11 @@ export async function impersonateUser(
     admin.id,
   );
   logger.info("Impersonation started", { adminId: admin.id, userId: user.id });
+  await audit({
+    action: "user.impersonate_start",
+    actor: adminActor(admin),
+    target: { type: "user", id: user.id, label: user.email },
+  });
   redirect(ROUTES.home);
 }
 
@@ -43,6 +49,15 @@ export async function stopImpersonation() {
   logger.info("Impersonation ended", {
     adminId: session.user.impersonatedBy,
     userId: session.user.id,
+  });
+  const admin = await getAdminSession();
+  await audit({
+    action: "user.impersonate_end",
+    // The admin cookie normally survives impersonation; fall back to the claim if it expired meanwhile.
+    actor: admin
+      ? adminActor(admin)
+      : { type: "admin", id: session.user.impersonatedBy, label: null },
+    target: { type: "user", id: session.user.id, label: session.user.email },
   });
   redirect(ROUTES.adminUsers);
 }

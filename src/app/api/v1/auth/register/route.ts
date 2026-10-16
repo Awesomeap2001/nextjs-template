@@ -2,6 +2,7 @@ import { type NextRequest } from "next/server";
 
 import { APP_URL, ROUTES } from "@/constants";
 import { logger } from "@/lib/logger";
+import { userActor, audit } from "@/server/audit";
 import { apiSuccess, HttpError, withErrorHandler } from "@/server/api";
 import { issueApiTokens } from "@/server/auth/api-token";
 import { allowAuthAttempt, RATE_LIMIT_MESSAGE } from "@/server/rate-limit";
@@ -29,6 +30,11 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 
   const created = await createUser({ name, email, password, dob });
   if (!created) throw HttpError.internal();
+  await audit({
+    action: "user.signup",
+    actor: userActor(created),
+    metadata: { method: "credentials", client: "api" },
+  });
 
   // Best-effort welcome email (with verification link) — never fail sign-up
   // if email sending fails.

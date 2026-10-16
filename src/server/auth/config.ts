@@ -6,6 +6,7 @@ import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
 
 import { ROUTES, USER_SESSION_MAX_AGE } from "@/constants";
+import { anonymousActor, audit, userActor } from "@/server/audit";
 import { db } from "@/server/db";
 import { getMediaUrl } from "@/server/storage";
 import {
@@ -83,9 +84,25 @@ export const authConfig = {
         if (!user?.passwordHash) {
           // Equalize timing with the real-verify path (no email enumeration).
           fakePasswordCheck(password);
+          await audit({
+            action: "user.login_failed",
+            actor: anonymousActor(email),
+            target: user
+              ? { type: "user", id: user.id, label: user.email }
+              : undefined,
+            metadata: { reason: user ? "no_password" : "unknown_email" },
+          });
           return null;
         }
-        if (!verifyPassword(password, user.passwordHash)) return null;
+        if (!verifyPassword(password, user.passwordHash)) {
+          await audit({
+            action: "user.login_failed",
+            actor: anonymousActor(email),
+            target: { type: "user", id: user.id, label: user.email },
+            metadata: { reason: "bad_password" },
+          });
+          return null;
+        }
 
         return {
           id: user.id,
@@ -119,10 +136,34 @@ export const authConfig = {
     signIn: ROUTES.signIn,
   },
   events: {
+    // Covers credentials and OAuth alike; impersonation mints its cookie directly and never lands here.
+    signIn: async ({ user, account }) => {
+      if (!user.id) return;
+      await audit({
+        action: "user.login",
+        actor: userActor({ id: user.id, email: user.email }),
+        metadata: { method: account?.provider ?? "credentials" },
+      });
+    },
+    // Fires only when the adapter creates a user, i.e. a first OAuth sign-in.
+    createUser: async ({ user }) => {
+      if (!user.id) return;
+      await audit({
+        action: "user.signup",
+        actor: userActor({ id: user.id, email: user.email }),
+        metadata: { method: "oauth" },
+      });
+    },
     // Delete the DB row, not just the cookie — a copied token dies too.
     signOut: async (message) => {
-      if ("token" in message && message.token?.sid) {
-        await deleteUserSession(message.token.sid);
+      if (!("token" in message) || !message.token) return;
+      const { sid, sub, email, impersonatedBy } = message.token;
+      if (sid) await deleteUserSession(sid);
+      if (sub && !impersonatedBy) {
+        await audit({
+          action: "user.logout",
+          actor: userActor({ id: sub, email }),
+        });
       }
     },
   },

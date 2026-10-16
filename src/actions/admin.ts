@@ -25,6 +25,7 @@ import {
   consumeAdminPasswordResetToken,
   createAdminPasswordResetToken,
 } from "@/services/password-reset";
+import { adminActor, anonymousActor, audit, diffFields } from "@/server/audit";
 import { getAdminSession, requireAdmin } from "@/server/auth/admin";
 import {
   signAdminPendingToken,
@@ -112,18 +113,35 @@ export async function adminLogin(
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  if (!(await allowAuthAttempt("admin-login", parsed.data.email))) {
-    logger.warn("Admin login rate limited", { email: parsed.data.email });
+  const { email } = parsed.data;
+  if (!(await allowAuthAttempt("admin-login", email))) {
+    logger.warn("Admin login rate limited", { email });
+    await audit({
+      action: "admin.login_failed",
+      actor: anonymousActor(email),
+      metadata: { reason: "rate_limited" },
+    });
     return { error: RATE_LIMIT_MESSAGE };
   }
 
-  const admin = await getAdminByEmail(parsed.data.email);
+  const admin = await getAdminByEmail(email);
   if (!admin) {
     // Equalize timing with the real-verify path (no email enumeration).
     fakePasswordCheck(parsed.data.password);
+    await audit({
+      action: "admin.login_failed",
+      actor: anonymousActor(email),
+      metadata: { reason: "unknown_email" },
+    });
     return { error: "Invalid email or password" };
   }
   if (!verifyPassword(parsed.data.password, admin.passwordHash)) {
+    await audit({
+      action: "admin.login_failed",
+      actor: anonymousActor(email),
+      target: { type: "admin", id: admin.id, label: admin.email },
+      metadata: { reason: "bad_password" },
+    });
     return { error: "Invalid email or password" };
   }
 
@@ -146,6 +164,7 @@ export async function adminLogin(
     email: admin.email,
     role: admin.role,
   });
+  await audit({ action: "admin.login", actor: adminActor(admin) });
   redirect(ROUTES.admin);
 }
 
@@ -175,6 +194,12 @@ export async function adminVerifyTotp(
     return { error: "Two-factor authentication is not set up." };
   }
   if (!verifyTotpCode(secret, parsed.data.code)) {
+    // Password was right: a stream of these means someone holds the password.
+    await audit({
+      action: "admin.totp_failed",
+      actor: anonymousActor(admin.email),
+      target: { type: "admin", id: admin.id, label: admin.email },
+    });
     return { error: "Invalid code. Try again." };
   }
 
@@ -183,6 +208,11 @@ export async function adminVerifyTotp(
     id: admin.id,
     email: admin.email,
     role: admin.role,
+  });
+  await audit({
+    action: "admin.login",
+    actor: adminActor(admin),
+    metadata: { twoFactor: true },
   });
   redirect(ROUTES.admin);
 }
@@ -207,6 +237,11 @@ export async function bootstrapAdmin(
   if (!admin) return { error: "Could not create admin" };
 
   await startAdminSession(admin);
+  await audit({
+    action: "admin.bootstrap",
+    actor: adminActor(admin),
+    target: { type: "admin", id: admin.id, label: admin.email },
+  });
   redirect(ROUTES.admin);
 }
 
@@ -224,6 +259,14 @@ export async function requestAdminPasswordReset(
   }
 
   const admin = await getAdminByEmail(parsed.data.email);
+  await audit({
+    action: "admin.password_reset_request",
+    actor: anonymousActor(parsed.data.email),
+    target: admin
+      ? { type: "admin", id: admin.id, label: admin.email }
+      : undefined,
+    metadata: { accountFound: !!admin },
+  });
   if (admin) {
     const token = await createAdminPasswordResetToken(admin.id);
     const resetUrl = `${APP_URL}${ROUTES.adminResetPassword}?token=${token}`;
@@ -273,13 +316,22 @@ export async function resetAdminPassword(
   logger.info("Admin password reset via email link, sessions revoked", {
     adminId,
   });
+  const admin = await getAdminById(adminId);
+  await audit({
+    action: "admin.password_reset",
+    actor: admin ? adminActor(admin) : anonymousActor(),
+    target: { type: "admin", id: adminId, label: admin?.email },
+  });
   return { success: "Your password has been reset. You can now sign in." };
 }
 
 export async function adminLogout() {
   // Delete the DB row, not just the cookie — a copied token dies too.
   const session = await getAdminSession();
-  if (session) await deleteAdminSession(session.sessionId);
+  if (session) {
+    await deleteAdminSession(session.sessionId);
+    await audit({ action: "admin.logout", actor: adminActor(session) });
+  }
   (await cookies()).delete(ADMIN_COOKIE);
   redirect(ROUTES.adminLogin);
 }
@@ -302,7 +354,15 @@ export async function createAdmin(
     return { error: "An admin with that email already exists" };
   }
 
-  await createAdminRecord(parsed.data);
+  const admin = await createAdminRecord(parsed.data);
+  if (admin) {
+    await audit({
+      action: "admin.create",
+      actor: adminActor(session),
+      target: { type: "admin", id: admin.id, label: admin.email },
+      metadata: { role: admin.role },
+    });
+  }
   return { success: `Admin "${parsed.data.email}" created` };
 }
 
@@ -351,6 +411,15 @@ export async function updateAdmin(
     );
   }
 
+  await audit({
+    action: "admin.update",
+    actor: adminActor(session),
+    target: { type: "admin", id: target.id, label: target.email },
+    metadata: {
+      changes: diffFields(target, parsed.data, ["name", "email", "role"]),
+      ...(password && { passwordSet: true }),
+    },
+  });
   return { success: "Admin updated" };
 }
 
@@ -370,7 +439,16 @@ export async function updateAdminProfile(
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
+  const before = await getAdminById(session.id);
   await updateAdminName(session.id, parsed.data.name);
+  await audit({
+    action: "admin.profile_update",
+    actor: adminActor(session),
+    target: { type: "admin", id: session.id, label: session.email },
+    metadata: before
+      ? { changes: diffFields(before, parsed.data, ["name"]) }
+      : undefined,
+  });
   return { success: "Profile updated" };
 }
 
@@ -399,6 +477,11 @@ export async function changeAdminPassword(
   await deleteAdminSessions(admin.id, session.sessionId);
   logger.info("Admin password changed, other sessions revoked", {
     adminId: admin.id,
+  });
+  await audit({
+    action: "admin.password_change",
+    actor: adminActor(session),
+    target: { type: "admin", id: admin.id, label: admin.email },
   });
 
   return { success: "Password changed. Other sessions have been signed out." };
@@ -429,6 +512,16 @@ export async function revokeAdminSession(
     targetAdminId: target.adminId,
     sessionId,
   });
+  const ownEmail =
+    target.adminId === current.id
+      ? current.email
+      : (await getAdminById(target.adminId))?.email;
+  await audit({
+    action: "admin.session_revoke",
+    actor: adminActor(current),
+    target: { type: "admin", id: target.adminId, label: ownEmail },
+    metadata: { sessionId },
+  });
   return { success: "Session revoked" };
 }
 
@@ -438,6 +531,11 @@ export async function revokeOtherAdminSessions(): Promise<AdminActionState> {
 
   await deleteAdminSessions(current.id, current.sessionId);
   logger.info("Admin revoked their other sessions", { adminId: current.id });
+  await audit({
+    action: "admin.sessions_revoke_others",
+    actor: adminActor(current),
+    target: { type: "admin", id: current.id, label: current.email },
+  });
   return { success: "Signed out everywhere else" };
 }
 
@@ -494,6 +592,11 @@ export async function confirmAdminTotpSetup(
 
   await enableAdminTotp(admin.id);
   logger.info("Admin 2FA enabled", { adminId: admin.id });
+  await audit({
+    action: "admin.totp_enable",
+    actor: adminActor(session),
+    target: { type: "admin", id: admin.id, label: admin.email },
+  });
   return { success: "Two-factor authentication enabled." };
 }
 
@@ -516,6 +619,11 @@ export async function disableAdminTotp(
 
   await clearAdminTotp(admin.id);
   logger.info("Admin 2FA disabled", { adminId: admin.id });
+  await audit({
+    action: "admin.totp_disable",
+    actor: adminActor(session),
+    target: { type: "admin", id: admin.id, label: admin.email },
+  });
   return { success: "Two-factor authentication disabled." };
 }
 
@@ -536,6 +644,11 @@ export async function resetAdminTotp(id: string): Promise<AdminActionState> {
   logger.info("Admin 2FA reset by superadmin", {
     adminId: current.id,
     targetId: id,
+  });
+  await audit({
+    action: "admin.totp_reset",
+    actor: adminActor(current),
+    target: { type: "admin", id, label: target.email },
   });
   return { success: `Two-factor authentication reset for "${target.email}"` };
 }
@@ -559,5 +672,11 @@ export async function deleteAdmin(id: string): Promise<AdminActionState> {
 
   await deleteAdminById(id);
   logger.info("Admin deleted", { adminId: current.id, deletedId: id });
+  await audit({
+    action: "admin.delete",
+    actor: adminActor(current),
+    target: { type: "admin", id, label: target.email },
+    metadata: { role: target.role },
+  });
   return { success: `Admin "${target.email}" deleted` };
 }

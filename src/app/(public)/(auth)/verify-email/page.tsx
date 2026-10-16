@@ -3,8 +3,10 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { APP_INITIALS, ROUTES } from "@/constants";
+import { audit, userActor } from "@/server/audit";
 import { auth } from "@/server/auth";
 import { verifyEmailWithToken } from "@/services/email-verification";
+import { getUserById } from "@/services/user";
 import { allowAuthAttempt } from "@/server/rate-limit";
 
 export const metadata: Metadata = {
@@ -22,7 +24,16 @@ export default async function VerifyEmailPage({
   // Keyed by token, not email: slows down brute-forcing token values.
   let verified = false;
   if (token && (await allowAuthAttempt("verify-email", token.slice(0, 16)))) {
-    verified = await verifyEmailWithToken(token);
+    const userId = await verifyEmailWithToken(token);
+    verified = !!userId;
+    if (userId) {
+      const user = await getUserById(userId);
+      await audit({
+        action: "user.email_verified",
+        actor: userActor({ id: userId, email: user?.email }),
+        target: { type: "user", id: userId, label: user?.email },
+      });
+    }
   }
 
   const session = await auth();

@@ -5,6 +5,7 @@ import {
   InboxIcon,
   LayoutDashboardIcon,
   NewspaperIcon,
+  ScrollTextIcon,
   Settings2Icon,
   ShieldIcon,
   UsersIcon,
@@ -54,6 +55,7 @@ const navItems: AdminNavItem[] = [
   { label: "Blog", icon: NewspaperIcon, href: ROUTES.adminBlog },
   { label: "Contact Messages", icon: InboxIcon, href: "/admin/messages" },
   { label: "Settings", icon: Settings2Icon, href: "/admin/settings" },
+  { label: "Audit log", icon: ScrollTextIcon, href: ROUTES.adminAuditLog },
   // Collapsible (dropdown) example — give an item `items` instead of `href`:
   // {
   //   label: "Settings",

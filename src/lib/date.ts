@@ -1,5 +1,5 @@
-import { formatDistanceToNow } from "date-fns";
-import { formatInTimeZone } from "date-fns-tz";
+import { addDays, format, formatDistanceToNow, parseISO } from "date-fns";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 
 import { env } from "@/lib/env";
 
@@ -28,6 +28,24 @@ export function formatDateTime(
   const date = toDate(value);
   if (!date) return "—";
   return formatInTimeZone(date, APP_TIMEZONE, pattern);
+}
+
+/** A picked calendar day as `yyyy-MM-dd` — the picker's local day, deliberately not timezone-shifted. */
+export function toCalendarDay(date: Date) {
+  return format(date, "yyyy-MM-dd");
+}
+
+/**
+ * UTC instants bounding calendar day `yyyy-MM-dd` in the app timezone, for
+ * date-range filters: `[start, end)`. Computed per day (not +24h) so DST days
+ * get their real 23/25 hours.
+ */
+export function appDayBounds(day: string) {
+  const next = format(addDays(parseISO(day), 1), "yyyy-MM-dd");
+  return {
+    start: fromZonedTime(`${day}T00:00:00`, APP_TIMEZONE),
+    end: fromZonedTime(`${next}T00:00:00`, APP_TIMEZONE),
+  };
 }
 
 /** Relative time ("3 hours ago") — timezone-agnostic, so no APP_TIMEZONE shift. */

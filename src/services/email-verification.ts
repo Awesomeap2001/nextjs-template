@@ -55,11 +55,13 @@ export async function consumeEmailVerificationToken(
   return row.userId;
 }
 
-/** Consume a token and mark the owner's email verified. True on success. */
-export async function verifyEmailWithToken(token: string): Promise<boolean> {
+/** Consume a token and mark the owner's email verified. Returns the user id, or null. */
+export async function verifyEmailWithToken(
+  token: string,
+): Promise<string | null> {
   const userId = await consumeEmailVerificationToken(token);
-  if (!userId) return false;
+  if (!userId) return null;
 
   await setUserEmailVerified(userId, true);
-  return true;
+  return userId;
 }

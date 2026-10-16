@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 
 import { logger } from "@/lib/logger";
+import { adminActor, audit } from "@/server/audit";
 import { requireAdmin } from "@/server/auth/admin";
-import { clearSetting, updateSettings } from "@/services/settings";
+import { clearSetting, getSetting, updateSettings } from "@/services/settings";
 import {
   SETTINGS,
   isSettingKey,
@@ -16,6 +17,25 @@ import {
 export interface SettingsActionState {
   error?: string;
   success?: string;
+}
+
+const REDACTED = "[changed]";
+
+/** Per-key `{ from, to }` for values that differ; secrets never leave as values. */
+async function settingChanges(input: UpdateSettingsInput) {
+  const changes: Record<string, { from: unknown; to: unknown }> = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (!isSettingKey(key) || value === undefined) continue;
+    if (SETTINGS[key].secret) {
+      if (value !== "") changes[key] = { from: REDACTED, to: REDACTED };
+      continue;
+    }
+    const current: unknown = await getSetting(key);
+    if (JSON.stringify(current) !== JSON.stringify(value)) {
+      changes[key] = { from: current, to: value };
+    }
+  }
+  return changes;
 }
 
 function touchesSecret(input: UpdateSettingsInput): boolean {
@@ -42,11 +62,27 @@ export async function adminUpdateSettings(
     return { error: "Only a superadmin can change secret settings" };
   }
 
+  const changes = await settingChanges(parsed.data);
   await updateSettings(parsed.data, admin.id);
   logger.info("Admin updated settings", {
     adminId: admin.id,
     keys: Object.keys(parsed.data),
   });
+  // The form submits a whole category; only keys that actually changed are recorded.
+  if (Object.keys(changes).length) {
+    await audit({
+      action: "settings.update",
+      actor: adminActor(admin),
+      target: {
+        type: "setting",
+        id: Object.keys(changes).join(",").slice(0, 100),
+        label: Object.keys(changes)
+          .map((key) => SETTINGS[key as SettingKey].label)
+          .join(", "),
+      },
+      metadata: { changes },
+    });
+  }
 
   revalidatePath("/admin/settings");
   return { success: "Settings saved" };
@@ -67,6 +103,11 @@ export async function adminClearSecretSetting(
 
   await clearSetting(key);
   logger.info("Admin cleared secret setting", { adminId: admin.id, key });
+  await audit({
+    action: "settings.secret_clear",
+    actor: adminActor(admin),
+    target: { type: "setting", id: key, label: SETTINGS[key].label },
+  });
 
   revalidatePath("/admin/settings");
   return { success: `${SETTINGS[key].label} removed` };

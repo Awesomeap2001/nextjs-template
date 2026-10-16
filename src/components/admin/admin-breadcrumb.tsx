@@ -16,6 +16,7 @@ import { ROUTES } from "@/constants";
 /** Human labels for admin sub-routes. Fallback = capitalized segment. */
 const LABELS: Record<string, string> = {
   admins: "Admins",
+  "audit-log": "Audit log",
 };
 
 function labelFor(segment: string) {

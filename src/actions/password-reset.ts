@@ -2,13 +2,18 @@
 
 import { APP_URL, ROUTES } from "@/constants";
 import { logger } from "@/lib/logger";
+import { anonymousActor, audit, userActor } from "@/server/audit";
 import { allowAuthAttempt, RATE_LIMIT_MESSAGE } from "@/server/rate-limit";
 import { sendPasswordResetEmail } from "@/services/email";
 import {
   consumePasswordResetToken,
   createPasswordResetToken,
 } from "@/services/password-reset";
-import { getUserByEmail, updateUserPassword } from "@/services/user";
+import {
+  getUserByEmail,
+  getUserById,
+  updateUserPassword,
+} from "@/services/user";
 import { deleteUserSessions } from "@/services/user-session";
 import {
   forgotPasswordSchema,
@@ -38,6 +43,12 @@ export async function requestPasswordReset(
   }
 
   const user = await getUserByEmail(parsed.data.email);
+  await audit({
+    action: "user.password_reset_request",
+    actor: anonymousActor(parsed.data.email),
+    target: user ? { type: "user", id: user.id, label: user.email } : undefined,
+    metadata: { accountFound: !!user?.passwordHash },
+  });
   // Only credential accounts (with a password) can reset; OAuth users have none.
   if (user?.passwordHash) {
     const token = await createPasswordResetToken(user.id);
@@ -81,5 +92,11 @@ export async function resetPassword(
   await updateUserPassword(userId, parsed.data.password);
   // Kill every open session — a stolen one dies the moment the owner resets.
   await deleteUserSessions(userId);
+  const user = await getUserById(userId);
+  await audit({
+    action: "user.password_reset",
+    actor: userActor({ id: userId, email: user?.email }),
+    target: { type: "user", id: userId, label: user?.email },
+  });
   return { success: "Your password has been reset. You can now sign in." };
 }

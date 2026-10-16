@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import {
+  HistoryIcon,
   MonitorSmartphoneIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -8,6 +10,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
+import { auditLogHref } from "@/constants/audit";
 import { formatDateTime } from "@/lib/date";
 import { type ColumnDef } from "@/components/ui/data-table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -141,6 +144,12 @@ export function getColumns(actions: AdminRowActions): ColumnDef<AdminRow>[] {
               <DropdownMenuItem onClick={() => actions.onSessions(row)}>
                 <MonitorSmartphoneIcon />
                 Sessions
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href={auditLogHref({ actorId: row.id }, row.email)}>
+                  <HistoryIcon />
+                  View activity
+                </Link>
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={row.id === actions.currentAdminId}

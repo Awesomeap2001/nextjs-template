@@ -1,5 +1,6 @@
 "use server";
 
+import { adminActor, audit } from "@/server/audit";
 import { requireAdmin } from "@/server/auth/admin";
 import {
   deleteContactMessage,
@@ -19,7 +20,7 @@ export interface AdminContactActionState {
 export async function adminUpdateContactStatus(
   input: UpdateContactMessageStatusInput,
 ): Promise<AdminContactActionState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
 
   const parsed = updateContactMessageStatusSchema.safeParse(input);
   if (!parsed.success) {
@@ -30,17 +31,31 @@ export async function adminUpdateContactStatus(
   if (!message) return { error: "Message not found" };
 
   await setContactMessageStatus(parsed.data.id, parsed.data.status);
+  if (message.status !== parsed.data.status) {
+    await audit({
+      action: "message.status_change",
+      actor: adminActor(admin),
+      target: { type: "message", id: message.id, label: message.subject },
+      metadata: { from: message.status, to: parsed.data.status },
+    });
+  }
   return { success: `Marked as ${parsed.data.status}` };
 }
 
 export async function adminDeleteContactMessage(
   id: string,
 ): Promise<AdminContactActionState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
 
   const message = await getContactMessageById(id);
   if (!message) return { error: "Message not found" };
 
   await deleteContactMessage(id);
+  await audit({
+    action: "message.delete",
+    actor: adminActor(admin),
+    target: { type: "message", id, label: message.subject },
+    metadata: { from: message.email },
+  });
   return { success: "Message deleted" };
 }
