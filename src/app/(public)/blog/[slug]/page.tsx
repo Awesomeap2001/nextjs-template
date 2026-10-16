@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!post) notFound();
 
   const url = `${ROUTES.blog}/${post.slug}`;
-  const images = post.coverImage ? [post.coverImage] : undefined;
+  // Share images come from the colocated opengraph-image.tsx (which overrides any `images` set here).
   return {
     title: post.title,
     description: post.excerpt,
@@ -36,13 +36,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       publishedTime: post.publishedAt?.toISOString(),
       modifiedTime: post.updatedAt?.toISOString(),
       tags: post.tags.map((t) => t.name),
-      images,
     },
     twitter: {
-      card: images ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: post.title,
       description: post.excerpt,
-      images,
     },
   };
 }

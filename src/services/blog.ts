@@ -212,6 +212,32 @@ export async function getPublishedPostBySlug(slug: string) {
   };
 }
 
+// No `content` — cards and OG images never need the body, which can be ~200KB.
+const cardColumns = {
+  id: blogPosts.id,
+  slug: blogPosts.slug,
+  title: blogPosts.title,
+  excerpt: blogPosts.excerpt,
+  coverImage: blogPosts.coverImage,
+  publishedAt: blogPosts.publishedAt,
+  readingMinutes: blogPosts.readingMinutes,
+};
+
+export async function getPublishedPostCard(slug: string) {
+  const [post] = await db
+    .select(cardColumns)
+    .from(blogPosts)
+    .where(and(eq(blogPosts.slug, slug), isPublished))
+    .limit(1);
+  if (!post) return null;
+  const tags = await tagsByPost([post.id]);
+  return {
+    ...post,
+    coverImage: getMediaUrl(post.coverImage),
+    tags: tags.get(post.id) ?? [],
+  };
+}
+
 export async function listPublishedPosts(params: {
   limit: number;
   offset: number;
@@ -236,18 +262,9 @@ export async function listPublishedPosts(params: {
       )
     : isPublished;
 
-  // No `content` here — list pages only need the card fields.
   const [rows, totals] = await Promise.all([
     db
-      .select({
-        id: blogPosts.id,
-        slug: blogPosts.slug,
-        title: blogPosts.title,
-        excerpt: blogPosts.excerpt,
-        coverImage: blogPosts.coverImage,
-        publishedAt: blogPosts.publishedAt,
-        readingMinutes: blogPosts.readingMinutes,
-      })
+      .select(cardColumns)
       .from(blogPosts)
       .where(where)
       .orderBy(desc(blogPosts.publishedAt))
