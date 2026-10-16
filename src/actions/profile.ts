@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { ROUTES } from "@/constants";
 import { audit, diffFields, userActor } from "@/server/audit";
 import { auth, signOut, updateSession } from "@/server/auth";
+import { notify } from "@/server/notifications";
 import { verifyPassword } from "@/server/auth/password";
 import {
   deleteUser,
@@ -87,6 +88,7 @@ export async function changePassword(
     actor: userActor(session.user),
     target: { type: "user", id: user.id, label: user.email },
   });
+  await notify(user.id, "security.password_changed");
   return { success: "Password changed. Other devices have been signed out." };
 }
 
@@ -108,6 +110,7 @@ export async function signOutOtherDevices(): Promise<ProfileActionState> {
       label: session.user.email,
     },
   });
+  await notify(session.user.id, "security.sessions_revoked");
   return { success: "Signed out on all other devices." };
 }
 

@@ -8,6 +8,7 @@ import Google from "next-auth/providers/google";
 import { ROUTES, USER_SESSION_MAX_AGE } from "@/constants";
 import { anonymousActor, audit, userActor } from "@/server/audit";
 import { db } from "@/server/db";
+import { notify } from "@/server/notifications";
 import { getMediaUrl } from "@/server/storage";
 import {
   accounts,
@@ -153,6 +154,7 @@ export const authConfig = {
         actor: userActor({ id: user.id, email: user.email }),
         metadata: { method: "oauth" },
       });
+      await notify(user.id, "account.welcome");
     },
     // Delete the DB row, not just the cookie — a copied token dies too.
     signOut: async (message) => {

@@ -3,6 +3,7 @@
 import { logger } from "@/lib/logger";
 import { adminActor, audit, diffFields } from "@/server/audit";
 import { requireAdmin } from "@/server/auth/admin";
+import { notify } from "@/server/notifications";
 import {
   adminUpdateUser as adminUpdateUserRecord,
   createUser,
@@ -81,19 +82,21 @@ export async function adminUpdateUser(
   });
   // A password set by an admin revokes the user's existing sessions.
   if (password) await deleteUserSessions(parsed.data.id);
+  const changes = diffFields(
+    user,
+    { ...parsed.data, dob: parsed.data.dob ?? null },
+    ["name", "email", "dob"],
+  );
   await audit({
     action: "user.update",
     actor: adminActor(admin),
     target: { type: "user", id: user.id, label: user.email },
-    metadata: {
-      changes: diffFields(
-        user,
-        { ...parsed.data, dob: parsed.data.dob ?? null },
-        ["name", "email", "dob"],
-      ),
-      ...(password && { passwordSet: true }),
-    },
+    metadata: { changes, ...(password && { passwordSet: true }) },
   });
+  if (password) await notify(user.id, "security.admin_password_set");
+  if (Object.keys(changes).length) {
+    await notify(user.id, "account.updated_by_admin");
+  }
   return { success: "User updated" };
 }
 

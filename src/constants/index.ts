@@ -71,6 +71,8 @@ export const ROUTES = {
   adminUsers: "/admin/users",
   adminBlog: "/admin/blog",
   adminAuditLog: "/admin/audit-log",
+  adminNotifications: "/admin/notifications",
+  notifications: "/notifications",
   adminLogin: "/admin/login",
   adminForgotPassword: "/admin/forgot-password",
   adminResetPassword: "/admin/reset-password",

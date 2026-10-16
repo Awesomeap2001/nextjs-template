@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { APP_INITIALS, ROUTES } from "@/constants";
 import { audit, userActor } from "@/server/audit";
 import { auth } from "@/server/auth";
+import { notify } from "@/server/notifications";
 import { verifyEmailWithToken } from "@/services/email-verification";
 import { getUserById } from "@/services/user";
 import { allowAuthAttempt } from "@/server/rate-limit";
@@ -33,6 +34,7 @@ export default async function VerifyEmailPage({
         actor: userActor({ id: userId, email: user?.email }),
         target: { type: "user", id: userId, label: user?.email },
       });
+      await notify(userId, "account.email_verified");
     }
   }
 

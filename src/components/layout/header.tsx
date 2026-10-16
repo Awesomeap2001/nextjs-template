@@ -3,6 +3,7 @@ import Link from "next/link";
 import { auth } from "@/server/auth";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/layout/user-menu";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { APP_INITIALS, APP_NAME, ROUTES } from "@/constants";
 
@@ -36,11 +37,14 @@ export async function Header() {
         <div className="flex items-center gap-2">
           <ThemeToggle />
           {session?.user ? (
-            <UserMenu
-              name={session.user.name}
-              email={session.user.email}
-              image={session.user.image}
-            />
+            <>
+              <NotificationBell />
+              <UserMenu
+                name={session.user.name}
+                email={session.user.email}
+                image={session.user.image}
+              />
+            </>
           ) : (
             <>
               <Button asChild variant="ghost" size="sm">

@@ -3,6 +3,7 @@
 import { APP_URL, ROUTES } from "@/constants";
 import { logger } from "@/lib/logger";
 import { anonymousActor, audit, userActor } from "@/server/audit";
+import { notify } from "@/server/notifications";
 import { allowAuthAttempt, RATE_LIMIT_MESSAGE } from "@/server/rate-limit";
 import { sendPasswordResetEmail } from "@/services/email";
 import {
@@ -98,5 +99,6 @@ export async function resetPassword(
     actor: userActor({ id: userId, email: user?.email }),
     target: { type: "user", id: userId, label: user?.email },
   });
+  await notify(userId, "security.password_reset");
   return { success: "Your password has been reset. You can now sign in." };
 }

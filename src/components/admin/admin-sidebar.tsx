@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BellIcon,
   ChevronRightIcon,
   InboxIcon,
   LayoutDashboardIcon,
@@ -54,6 +55,7 @@ const navItems: AdminNavItem[] = [
   { label: "Admins", icon: ShieldIcon, href: "/admin/admins" },
   { label: "Blog", icon: NewspaperIcon, href: ROUTES.adminBlog },
   { label: "Contact Messages", icon: InboxIcon, href: "/admin/messages" },
+  { label: "Notifications", icon: BellIcon, href: ROUTES.adminNotifications },
   { label: "Settings", icon: Settings2Icon, href: "/admin/settings" },
   { label: "Audit log", icon: ScrollTextIcon, href: ROUTES.adminAuditLog },
   // Collapsible (dropdown) example — give an item `items` instead of `href`:

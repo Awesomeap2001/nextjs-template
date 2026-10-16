@@ -1,5 +1,10 @@
-import { relations } from "drizzle-orm";
-import { index, pgTableCreator, primaryKey } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
+import {
+  foreignKey,
+  index,
+  pgTableCreator,
+  primaryKey,
+} from "drizzle-orm/pg-core";
 import { v7 as uuidv7 } from "uuid";
 
 /**
@@ -380,5 +385,85 @@ export const auditLogs = createTable(
     index("audit_log_actor_idx").on(t.actorId, t.createdAt),
     index("audit_log_target_idx").on(t.targetType, t.targetId, t.createdAt),
     index("audit_log_action_idx").on(t.action, t.createdAt),
+  ],
+);
+
+/**
+ * One row per admin send. `audience = 'all'` is stored once and read through
+ * `notificationBroadcastReads` (no per-user fan-out); `selected` sends also
+ * write personal `notifications` rows that cascade with this one.
+ */
+export const notificationBroadcasts = createTable(
+  "notification_broadcast",
+  (d) => ({
+    id: d
+      .uuid()
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    title: d.varchar({ length: 120 }).notNull(),
+    body: d.varchar({ length: 1000 }).notNull(),
+    link: d.varchar({ length: 500 }),
+    audience: d.varchar({ length: 16 }).notNull(),
+    recipientCount: d.integer().notNull(),
+    sentBy: d.uuid().references(() => admins.id, { onDelete: "set null" }),
+    createdAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    index("notification_broadcast_audience_idx").on(t.audience, t.createdAt),
+  ],
+);
+
+/** Personal notifications: system events and "selected" admin sends. */
+export const notifications = createTable(
+  "notification",
+  (d) => ({
+    id: d
+      .uuid()
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    userId: d
+      .uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: d.varchar({ length: 50 }).notNull(),
+    title: d.varchar({ length: 120 }).notNull(),
+    body: d.varchar({ length: 1000 }).notNull(),
+    link: d.varchar({ length: 500 }),
+    broadcastId: d
+      .uuid()
+      .references(() => notificationBroadcasts.id, { onDelete: "cascade" }),
+    readAt: d.timestamp({ withTimezone: true }),
+    createdAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    // Matches the feed's keyset query: WHERE userId = ? AND id < cursor ORDER BY id DESC.
+    index("notification_user_id_idx").on(t.userId, t.id),
+    // Backs the polled unread count.
+    index("notification_user_unread_idx")
+      .on(t.userId)
+      .where(sql`"readAt" is null`),
+    index("notification_broadcast_id_idx").on(t.broadcastId),
+  ],
+);
+
+/** Read receipts for `audience = 'all'` broadcasts — a row exists only once a user read it. */
+export const notificationBroadcastReads = createTable(
+  "notification_broadcast_read",
+  (d) => ({
+    broadcastId: d.uuid().notNull(),
+    userId: d
+      .uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    readAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    primaryKey({ columns: [t.broadcastId, t.userId] }),
+    // Named explicitly: the generated name exceeds Postgres' 63-char limit, gets truncated, and makes every push re-create it.
+    foreignKey({
+      name: "notification_broadcast_read_broadcast_fk",
+      columns: [t.broadcastId],
+      foreignColumns: [notificationBroadcasts.id],
+    }).onDelete("cascade"),
   ],
 );

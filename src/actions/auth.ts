@@ -9,6 +9,7 @@ import { sendWelcomeEmail } from "@/services/email";
 import { signIn, signOut } from "@/server/auth";
 import { anonymousActor, audit, userActor } from "@/server/audit";
 import { isOAuthProviderEnabled } from "@/server/auth/oauth";
+import { notify } from "@/server/notifications";
 import { allowAuthAttempt, RATE_LIMIT_MESSAGE } from "@/server/rate-limit";
 import { createEmailVerificationToken } from "@/services/email-verification";
 import { createUser, getUserByEmail } from "@/services/user";
@@ -50,6 +51,7 @@ export async function registerUser(
       actor: userActor(user),
       metadata: { method: "credentials" },
     });
+    await notify(user.id, "account.welcome");
   }
 
   // Best-effort welcome email (with verification link) — never fail sign-up

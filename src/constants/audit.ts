@@ -90,6 +90,11 @@ export const AUDIT_ACTIONS = {
     category: "content",
   },
   "message.delete": { label: "Message deleted", category: "content" },
+  "notification.send": { label: "Notification sent", category: "content" },
+  "notification.delete": {
+    label: "Notification deleted",
+    category: "content",
+  },
 
   "settings.update": { label: "Settings updated", category: "settings" },
   "settings.secret_clear": { label: "Secret removed", category: "settings" },
@@ -114,6 +119,7 @@ export const AUDIT_TARGET_TYPES = [
   "message",
   "setting",
   "session",
+  "notification",
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 
