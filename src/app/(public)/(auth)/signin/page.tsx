@@ -1,9 +1,12 @@
 import { type Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CircleAlertIcon } from "lucide-react";
 
 import { APP_INITIALS } from "@/constants";
+import { authErrorMessage } from "@/lib/auth-errors";
 import { OAuthButtons } from "@/components/oauth-buttons";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { auth } from "@/server/auth";
 import { getEnabledOAuthProviders } from "@/server/auth/oauth";
 import { SignInForm } from "./signin-form";
@@ -13,9 +16,14 @@ export const metadata: Metadata = {
   description: "Sign in to your account to continue.",
 };
 
-export default async function SignInPage() {
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string | string[] }>;
+}) {
   const session = await auth();
   if (session?.user) redirect("/");
+  const errorMessage = authErrorMessage((await searchParams).error);
 
   return (
     <div className="bg-muted/30 flex min-h-screen items-center justify-center p-4">
@@ -32,6 +40,12 @@ export default async function SignInPage() {
             Sign in to your account to continue
           </p>
         </div>
+        {errorMessage && (
+          <Alert variant="destructive" className="mb-4">
+            <CircleAlertIcon />
+            <AlertDescription>{errorMessage}</AlertDescription>
+          </Alert>
+        )}
         <SignInForm />
         <OAuthButtons providers={getEnabledOAuthProviders()} />
         <p className="text-muted-foreground mt-4 text-center text-sm">
