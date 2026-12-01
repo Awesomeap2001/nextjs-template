@@ -37,6 +37,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AdminHeader } from "@/components/admin/admin-header";
+import { ExportCsvButton } from "@/components/admin/export-csv-button";
 import { DateRangePicker } from "@/components/date-range-picker";
 import { SearchInput } from "@/components/search-input";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -214,9 +215,7 @@ export function AuditLogTable({
   const [viewing, setViewing] = React.useState<AuditLogEntry | null>(null);
 
   const { scope } = table;
-  const { data, isLoading, isFetching } = useAuditLogs({
-    page: table.page,
-    pageSize: table.pageSize,
+  const filters = {
     search: debouncedSearch,
     category: table.category,
     actorType: table.actorType,
@@ -225,6 +224,11 @@ export function AuditLogTable({
     targetId: scope?.kind === "target" ? scope.id : null,
     from: table.from,
     to: table.to,
+  };
+  const { data, isLoading, isFetching } = useAuditLogs({
+    page: table.page,
+    pageSize: table.pageSize,
+    ...filters,
   });
 
   const columns = React.useMemo(
@@ -273,7 +277,12 @@ export function AuditLogTable({
     <div className="space-y-4">
       <AdminHeader
         title="Audit log"
-        actions={canPurge && <PurgeButton retentionDays={retentionDays} />}
+        actions={
+          <div className="flex items-center gap-2">
+            <ExportCsvButton path="/admin/audit-logs/export" params={filters} />
+            {canPurge && <PurgeButton retentionDays={retentionDays} />}
+          </div>
+        }
       />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">

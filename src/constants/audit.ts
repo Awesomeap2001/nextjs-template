@@ -100,6 +100,12 @@ export const AUDIT_ACTIONS = {
   "settings.secret_clear": { label: "Secret removed", category: "settings" },
 
   "audit.purge": { label: "Audit log purged", category: "system" },
+  "error.resolve": { label: "Error resolved", category: "system" },
+  "error.ignore": { label: "Error ignored", category: "system" },
+  "error.reopen": { label: "Error reopened", category: "system" },
+  "error.delete": { label: "Error deleted", category: "system" },
+  "user.export": { label: "Users exported", category: "users" },
+  "audit.export": { label: "Audit log exported", category: "system" },
 } as const satisfies Record<string, { label: string; category: AuditCategory }>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
@@ -120,6 +126,7 @@ export const AUDIT_TARGET_TYPES = [
   "setting",
   "session",
   "notification",
+  "error",
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

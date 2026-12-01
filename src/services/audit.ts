@@ -27,10 +27,10 @@ function escapeLike(value: string) {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
-export async function listAuditLogs(params: ListAuditLogsQuery) {
+type AuditFilters = Omit<ListAuditLogsQuery, "page" | "pageSize">;
+
+function auditWhere(params: AuditFilters) {
   const {
-    page,
-    pageSize,
     search,
     category,
     actorType,
@@ -61,7 +61,12 @@ export async function listAuditLogs(params: ListAuditLogsQuery) {
       )!,
     );
   }
-  const where = conditions.length ? and(...conditions) : undefined;
+  return conditions.length ? and(...conditions) : undefined;
+}
+
+export async function listAuditLogs(params: ListAuditLogsQuery) {
+  const { page, pageSize } = params;
+  const where = auditWhere(params);
 
   const [rows, totals] = await Promise.all([
     db
@@ -81,6 +86,16 @@ export async function listAuditLogs(params: ListAuditLogsQuery) {
 export type AuditLogRow = Awaited<
   ReturnType<typeof listAuditLogs>
 >["rows"][number];
+
+/** Same filters as the listing, unpaginated. Fetches `limit + 1` so callers can tell it was capped. */
+export function exportAuditLogs(filters: AuditFilters, limit: number) {
+  return db
+    .select()
+    .from(auditLogs)
+    .where(auditWhere(filters))
+    .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+    .limit(limit + 1);
+}
 
 /** Retention purge — the only delete this table ever sees. Returns the number of rows removed. */
 export async function purgeAuditLogs(olderThan: Date) {

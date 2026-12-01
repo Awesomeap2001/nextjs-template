@@ -18,6 +18,7 @@ import { type ColumnDef } from "@/components/ui/data-table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,11 +38,49 @@ export interface UserRowActions {
   onToggleVerified: (user: AdminUserRow) => void;
   /** Omit to hide the menu item. */
   onImpersonate?: (user: AdminUserRow) => void | Promise<void>;
+  /** Omit to hide the checkbox column. */
+  selection?: {
+    isSelected: (user: AdminUserRow) => boolean;
+    toggle: (user: AdminUserRow) => void;
+    allSelected: boolean;
+    someSelected: boolean;
+    toggleAll: () => void;
+  };
 }
 
 // Factory (not a const) — the actions column needs the table's handlers.
 export function getColumns(actions: UserRowActions): ColumnDef<AdminUserRow>[] {
+  const { selection } = actions;
+  const selectColumn: ColumnDef<AdminUserRow>[] = selection
+    ? [
+        {
+          id: "select",
+          header: () => (
+            <Checkbox
+              aria-label="Select all on this page"
+              checked={
+                selection.allSelected
+                  ? true
+                  : selection.someSelected
+                    ? "indeterminate"
+                    : false
+              }
+              onCheckedChange={selection.toggleAll}
+            />
+          ),
+          cell: ({ row }) => (
+            <Checkbox
+              aria-label={`Select ${row.email}`}
+              checked={selection.isSelected(row)}
+              onCheckedChange={() => selection.toggle(row)}
+            />
+          ),
+        },
+      ]
+    : [];
+
   return [
+    ...selectColumn,
     {
       id: "name",
       header: "Name",

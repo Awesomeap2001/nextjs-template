@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { PlusIcon } from "lucide-react";
+import {
+  BadgeCheckIcon,
+  BadgeXIcon,
+  PlusIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -26,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AdminHeader } from "@/components/admin/admin-header";
+import { ExportCsvButton } from "@/components/admin/export-csv-button";
 import { ImagePreviewDialog } from "@/components/image-preview";
 import { useDebounce } from "@/hooks/use-debounce";
 import { impersonateUser } from "@/actions/impersonation";
@@ -33,6 +40,7 @@ import { impersonateUser } from "@/actions/impersonation";
 import { getColumns } from "./columns";
 import { UserFormDialog } from "./user-form-dialog";
 import {
+  useBulkUpdateUsers,
   useDeleteUser,
   useSetUserVerified,
   useUsers,
@@ -172,6 +180,10 @@ export function UsersTable({
   const [previewUser, setPreviewUser] = React.useState<AdminUserRow | null>(
     null,
   );
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(
+    () => new Set(),
+  );
+  const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
 
   const { data, isLoading, isFetching } = useUsers({
     page: table.page,
@@ -184,12 +196,49 @@ export function UsersTable({
 
   const deleteUser = useDeleteUser();
   const setVerified = useSetUserVerified();
+  const bulkUpdate = useBulkUpdateUsers();
+
+  const rows = React.useMemo(() => data?.rows ?? [], [data]);
+  // Selection is scoped to the visible page: ids from other pages/filters drop out.
+  const selectedRows = rows.filter((row) => selectedIds.has(row.id));
+  const allSelected = rows.length > 0 && selectedRows.length === rows.length;
+
+  const runBulk = (action: "delete" | "verify" | "unverify") =>
+    bulkUpdate.mutate(
+      { ids: selectedRows.map((row) => row.id), action },
+      {
+        onSuccess: (state) => {
+          toast.success(state.success);
+          setSelectedIds(new Set());
+        },
+        onError: (err) => toast.error(err.message),
+        onSettled: () => setBulkDeleteOpen(false),
+      },
+    );
 
   const columns = React.useMemo(
     () =>
       getColumns({
         onPreview: setPreviewUser,
         canManage,
+        selection: canManage
+          ? {
+              isSelected: (user) => selectedIds.has(user.id),
+              toggle: (user) =>
+                setSelectedIds((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(user.id)) next.delete(user.id);
+                  else next.add(user.id);
+                  return next;
+                }),
+              allSelected,
+              someSelected: selectedRows.length > 0,
+              toggleAll: () =>
+                setSelectedIds(
+                  allSelected ? new Set() : new Set(rows.map((r) => r.id)),
+                ),
+            }
+          : undefined,
         onEdit: (user) => {
           setEditingUser(user);
           setFormOpen(true);
@@ -212,7 +261,7 @@ export function UsersTable({
           : undefined,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [canManage, canImpersonate],
+    [canManage, canImpersonate, selectedIds, rows, allSelected],
   );
 
   return (
@@ -220,17 +269,34 @@ export function UsersTable({
       <AdminHeader
         title="Users"
         actions={
-          canManage && (
-            <Button
-              onClick={() => {
-                setEditingUser(null);
-                setFormOpen(true);
+          <div className="flex items-center gap-2">
+            <ExportCsvButton
+              path="/admin/users/export"
+              params={{
+                sort:
+                  table.sorting.columnId && table.sorting.direction
+                    ? table.sorting.columnId
+                    : undefined,
+                direction:
+                  table.sorting.columnId && table.sorting.direction
+                    ? table.sorting.direction
+                    : undefined,
+                search: debouncedSearch,
+                status: table.status === "all" ? undefined : table.status,
               }}
-            >
-              <PlusIcon />
-              Add user
-            </Button>
-          )
+            />
+            {canManage && (
+              <Button
+                onClick={() => {
+                  setEditingUser(null);
+                  setFormOpen(true);
+                }}
+              >
+                <PlusIcon />
+                Add user
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -263,8 +329,53 @@ export function UsersTable({
         </div>
       </div>
 
+      {selectedRows.length > 0 && (
+        <div className="bg-muted/50 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+          <span className="font-medium tabular-nums">
+            {selectedRows.length} selected
+          </span>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={bulkUpdate.isPending}
+              onClick={() => runBulk("verify")}
+            >
+              <BadgeCheckIcon />
+              Mark verified
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={bulkUpdate.isPending}
+              onClick={() => runBulk("unverify")}
+            >
+              <BadgeXIcon />
+              Mark unverified
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={bulkUpdate.isPending}
+              onClick={() => setBulkDeleteOpen(true)}
+            >
+              <Trash2Icon />
+              Delete
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setSelectedIds(new Set())}
+            >
+              <XIcon />
+              Clear
+            </Button>
+          </div>
+        </div>
+      )}
+
       <DataTable
-        data={data?.rows ?? []}
+        data={rows}
         columns={columns}
         page={table.page}
         pageSize={table.pageSize}
@@ -288,6 +399,35 @@ export function UsersTable({
         }}
         user={editingUser}
       />
+
+      <AlertDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {selectedRows.length}{" "}
+              {selectedRows.length === 1 ? "user" : "users"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              They will no longer be able to sign in and will disappear from
+              this list. Their emails stay reserved.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={bulkUpdate.isPending}
+              onClick={(event) => {
+                // Keep the dialog open until the mutation settles.
+                event.preventDefault();
+                runBulk("delete");
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={deletingUser !== null}

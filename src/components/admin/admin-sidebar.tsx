@@ -2,6 +2,7 @@
 
 import {
   BellIcon,
+  BugIcon,
   ChevronRightIcon,
   InboxIcon,
   LayoutDashboardIcon,
@@ -102,6 +103,12 @@ const navItems: AdminNavItem[] = [
     icon: ScrollTextIcon,
     href: ROUTES.adminAuditLog,
     permission: "audit.view",
+  },
+  {
+    label: "Errors",
+    icon: BugIcon,
+    href: ROUTES.adminErrors,
+    permission: "errors.view",
   },
   // Collapsible (dropdown) example — give an item `items` instead of `href`:
   // {

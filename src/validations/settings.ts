@@ -83,6 +83,32 @@ export const SETTINGS = {
       .max(3650, "At most 10 years"),
     default: 365,
   }),
+  notificationRetentionDays: defineSetting({
+    label: "Notification retention (days)",
+    description:
+      "The cleanup job deletes personal notifications older than this. 0 keeps them forever.",
+    category: "security",
+    input: "number",
+    schema: z
+      .number({ invalid_type_error: "Enter a number of days" })
+      .int("Whole days only")
+      .min(0, "Can't be negative")
+      .max(3650, "At most 10 years"),
+    default: 180,
+  }),
+  errorLogRetentionDays: defineSetting({
+    label: "Error log retention (days)",
+    description:
+      "The cleanup job deletes error events, and groups not seen since, older than this. 0 keeps them forever.",
+    category: "security",
+    input: "number",
+    schema: z
+      .number({ invalid_type_error: "Enter a number of days" })
+      .int("Whole days only")
+      .min(0, "Can't be negative")
+      .max(3650, "At most 10 years"),
+    default: 30,
+  }),
   googleAnalyticsId: defineSetting({
     label: "Google Analytics ID",
     description: "Measurement ID (G-XXXXXXX). Blank disables analytics.",

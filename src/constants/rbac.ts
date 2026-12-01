@@ -14,6 +14,8 @@ export const ADMIN_PERMISSIONS = {
   "settings.view": "View app settings",
   "settings.manage": "Change non-secret app settings",
   "settings.secrets": "Change and remove secret app settings",
+  "errors.view": "View the error log",
+  "errors.manage": "Resolve, ignore and delete errors",
   "audit.view": "View the audit log",
   "audit.purge": "Purge the audit log",
 } as const;

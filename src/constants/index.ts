@@ -68,6 +68,7 @@ export const ROUTES = {
   adminUsers: "/admin/users",
   adminBlog: "/admin/blog",
   adminAuditLog: "/admin/audit-log",
+  adminErrors: "/admin/errors",
   adminNotifications: "/admin/notifications",
   notifications: "/notifications",
   adminLogin: "/admin/login",
@@ -80,6 +81,9 @@ export const ROUTES = {
   terms: "/terms",
   cookiePolicy: "/cookie-policy",
 } as const;
+
+/** Row cap for admin CSV exports; the response flags truncation. */
+export const CSV_EXPORT_MAX_ROWS = 50_000;
 
 /** Shown on legal pages; bump when the copy changes. */
 export const LEGAL_LAST_UPDATED = "17 July 2026";

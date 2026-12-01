@@ -21,7 +21,7 @@ export const GET = withAdminHandler(
 
     const result = await listUsers(parsed.data);
     return apiSuccess(result, "Users fetched");
-    // The notification recipient picker searches users too.
   },
+  // The notification recipient picker searches users too.
   ["users.view", "notifications.send"],
 );

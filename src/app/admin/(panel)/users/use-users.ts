@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  adminBulkUpdateUsers,
   adminCreateUser,
   adminDeleteUser,
   adminSetUserVerified,
@@ -18,6 +19,7 @@ import { api } from "@/lib/api-client";
 import { type ApiResponse } from "@/server/api/response";
 import { type SortDirection } from "@/components/ui/data-table";
 import {
+  type AdminBulkUsersInput,
   type AdminCreateUserInput,
   type AdminUpdateUserInput,
 } from "@/validations/admin";
@@ -125,6 +127,15 @@ export function useSetUserVerified() {
   return useMutation({
     mutationFn: (input: { id: string; verified: boolean }) =>
       adminSetUserVerified(input.id, input.verified).then(unwrap),
+    onSuccess: invalidate,
+  });
+}
+
+export function useBulkUpdateUsers() {
+  const invalidate = useInvalidateUsers();
+  return useMutation({
+    mutationFn: (input: AdminBulkUsersInput) =>
+      adminBulkUpdateUsers(input).then(unwrap),
     onSuccess: invalidate,
   });
 }

@@ -1,9 +1,10 @@
-import { type NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { ZodError } from "zod";
 
 import { can, type AdminPermission } from "@/constants/rbac";
 import { logger } from "@/lib/logger";
 import { getAdminSession } from "@/server/auth/admin";
+import { captureError } from "@/server/error-tracking";
 import { type AdminTokenPayload } from "@/server/auth/admin-token";
 import {
   verifyApiAccessToken,
@@ -52,6 +53,13 @@ export function withErrorHandler<Ctx = unknown>(
         return apiError("Validation failed", 400, err.flatten());
       }
       logger.error(`${route} → 500 unhandled`, err);
+      after(() =>
+        captureError(err, {
+          source: "api",
+          method: req.method,
+          path: req.nextUrl.pathname,
+        }),
+      );
       return apiError("Internal server error", 500);
     }
   };

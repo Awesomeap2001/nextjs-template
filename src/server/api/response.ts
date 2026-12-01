@@ -26,3 +26,18 @@ export function apiError(message: string, status = 500, data: unknown = null) {
     { status },
   );
 }
+
+/**
+ * File download — the one non-envelope success response. Errors before this
+ * point still use the JSON envelope.
+ */
+export function csvResponse(csv: string, filename: string, truncated = false) {
+  return new Response(csv, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Cache-Control": "no-store",
+      ...(truncated && { "X-Export-Truncated": "true" }),
+    },
+  });
+}

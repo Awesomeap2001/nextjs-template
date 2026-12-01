@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   ilike,
+  inArray,
   isNotNull,
   isNull,
   ne,
@@ -49,9 +50,9 @@ export interface ListUsersParams {
  * case-insensitive search over name + email, optional sort on a whitelisted
  * column. Default order is newest-first (`users.id` is UUIDv7, time-ordered).
  */
-export async function listUsers(params: ListUsersParams) {
-  const { page, pageSize, sort, direction, search, status } = params;
+type UserFilters = Omit<ListUsersParams, "page" | "pageSize">;
 
+function userFilters({ sort, direction, search, status }: UserFilters) {
   // Soft-deleted users never show up in the listing.
   const conditions = [isNull(users.deletedAt)];
   if (search) {
@@ -70,6 +71,13 @@ export async function listUsers(params: ListUsersParams) {
         ? asc(sortColumn)
         : desc(sortColumn)
       : desc(users.id);
+
+  return { where, orderBy };
+}
+
+export async function listUsers(params: ListUsersParams) {
+  const { page, pageSize } = params;
+  const { where, orderBy } = userFilters(params);
 
   const [rows, totals] = await Promise.all([
     db
@@ -160,6 +168,49 @@ export async function softDeleteUser(id: string) {
     .update(users)
     .set({ deletedAt: new Date() })
     .where(and(eq(users.id, id), isNull(users.deletedAt)));
+}
+
+/** Same filters/order as the listing, unpaginated. Fetches `limit + 1` so callers can tell it was capped. */
+export function exportUsers(filters: UserFilters, limit: number) {
+  const { where, orderBy } = userFilters(filters);
+  return db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      emailVerified: users.emailVerified,
+      dob: users.dob,
+      createdAt: users.createdAt,
+      updatedAt: users.updatedAt,
+    })
+    .from(users)
+    .where(where)
+    .orderBy(orderBy)
+    .limit(limit + 1);
+}
+
+/** Bulk soft delete; returns only the rows that were actually deleted. */
+export function softDeleteUsers(ids: string[]) {
+  return db
+    .update(users)
+    .set({ deletedAt: new Date() })
+    .where(and(inArray(users.id, ids), isNull(users.deletedAt)))
+    .returning({ id: users.id, email: users.email });
+}
+
+/** Bulk verify/unverify; skips rows already in the target state. */
+export function setUsersEmailVerified(ids: string[], verified: boolean) {
+  return db
+    .update(users)
+    .set({ emailVerified: verified ? new Date() : null })
+    .where(
+      and(
+        inArray(users.id, ids),
+        isNull(users.deletedAt),
+        verified ? isNull(users.emailVerified) : isNotNull(users.emailVerified),
+      ),
+    )
+    .returning({ id: users.id, email: users.email });
 }
 
 /** Admin edit: name + email + dob, and optionally a new password. */

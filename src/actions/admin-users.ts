@@ -11,12 +11,16 @@ import {
   getUserById,
   isUserEmailTaken,
   setUserEmailVerified,
+  setUsersEmailVerified,
   softDeleteUser,
+  softDeleteUsers,
 } from "@/services/user";
 import { deleteUserSessions } from "@/services/user-session";
 import {
+  adminBulkUsersSchema,
   adminCreateUserSchema,
   adminUpdateUserSchema,
+  type AdminBulkUsersInput,
   type AdminCreateUserInput,
   type AdminUpdateUserInput,
 } from "@/validations/admin";
@@ -142,5 +146,60 @@ export async function adminSetUserVerified(
   });
   return {
     success: verified ? "User marked as verified" : "User marked as unverified",
+  };
+}
+
+const BULK_AUDIT_ACTION = {
+  delete: "user.delete",
+  verify: "user.verify",
+  unverify: "user.unverify",
+} as const;
+
+const BULK_VERB = {
+  delete: "deleted",
+  verify: "marked verified",
+  unverify: "marked unverified",
+} as const;
+
+export async function adminBulkUpdateUsers(
+  input: AdminBulkUsersInput,
+): Promise<AdminUserActionState> {
+  const admin = await requireAdmin();
+  if (!can(admin, "users.manage")) return { error: PERMISSION_DENIED };
+
+  const parsed = adminBulkUsersSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  const { ids, action } = parsed.data;
+  const changed =
+    action === "delete"
+      ? await softDeleteUsers(ids)
+      : await setUsersEmailVerified(ids, action === "verify");
+
+  // One entry per user so each user's activity history stays complete.
+  for (const user of changed) {
+    if (action === "delete") await deleteUserSessions(user.id);
+    await audit({
+      action: BULK_AUDIT_ACTION[action],
+      actor: adminActor(admin),
+      target: { type: "user", id: user.id, label: user.email },
+      metadata: { bulk: true },
+    });
+  }
+  logger.info("Admin bulk-updated users", {
+    adminId: admin.id,
+    action,
+    requested: ids.length,
+    changed: changed.length,
+  });
+
+  const n = changed.length;
+  const skipped = ids.length - n;
+  return {
+    success:
+      `${n} ${n === 1 ? "user" : "users"} ${BULK_VERB[action]}` +
+      (skipped ? ` (${skipped} already up to date)` : ""),
   };
 }

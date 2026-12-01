@@ -467,3 +467,57 @@ export const notificationBroadcastReads = createTable(
     }).onDelete("cascade"),
   ],
 );
+
+/**
+ * In-house error tracking. One group per fingerprint (error type + normalized
+ * message + top stack frame); `count`/`lastSeenAt` roll up every occurrence.
+ * A resolved group reopens when it recurs; an ignored one stays ignored.
+ */
+export const errorGroups = createTable(
+  "error_group",
+  (d) => ({
+    id: d
+      .uuid()
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    fingerprint: d.varchar({ length: 64 }).notNull().unique(),
+    name: d.varchar({ length: 255 }).notNull(),
+    message: d.text().notNull(),
+    source: d.varchar({ length: 16 }).notNull(),
+    lastPath: d.varchar({ length: 500 }),
+    status: d.varchar({ length: 16 }).notNull().default("open"),
+    count: d.integer().notNull().default(1),
+    firstSeenAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+    lastSeenAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+    resolvedAt: d.timestamp({ withTimezone: true }),
+    resolvedBy: d.uuid().references(() => admins.id, { onDelete: "set null" }),
+  }),
+  (t) => [index("error_group_status_idx").on(t.status, t.lastSeenAt)],
+);
+
+/** Individual occurrences (sampled per process; see `server/error-tracking.ts`). */
+export const errorEvents = createTable(
+  "error_event",
+  (d) => ({
+    id: d
+      .uuid()
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    groupId: d
+      .uuid()
+      .notNull()
+      .references(() => errorGroups.id, { onDelete: "cascade" }),
+    message: d.text().notNull(),
+    stack: d.text(),
+    digest: d.varchar({ length: 64 }),
+    method: d.varchar({ length: 10 }),
+    path: d.varchar({ length: 500 }),
+    metadata: d.jsonb().$type<Record<string, unknown>>(),
+    createdAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    index("error_event_group_idx").on(t.groupId, t.createdAt),
+    index("error_event_created_at_idx").on(t.createdAt),
+    index("error_event_digest_idx").on(t.digest),
+  ],
+);

@@ -105,6 +105,12 @@ export const adminEditUserFormSchema = adminUpdateUserSchema.omit({ id: true });
 
 export const adminRoleSchema = z.enum(ADMIN_ROLE_KEYS);
 
+/** Bulk actions from the users table — one page at most. */
+export const adminBulkUsersSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(100),
+  action: z.enum(["delete", "verify", "unverify"]),
+});
+
 /** Query for `GET /api/admin/sessions` — omitted adminId = the caller's own. */
 export const adminSessionsQuerySchema = z.object({
   adminId: z.string().uuid().optional(),
@@ -158,5 +164,6 @@ export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 export type AdminCreateUserInput = z.infer<typeof adminCreateUserSchema>;
 export type AdminUpdateUserInput = z.infer<typeof adminUpdateUserSchema>;
 export type ListAdminsQuery = z.infer<typeof listAdminsQuerySchema>;
+export type AdminBulkUsersInput = z.infer<typeof adminBulkUsersSchema>;
 export type AdminCreateAdminInput = z.infer<typeof adminCreateAdminSchema>;
 export type AdminUpdateAdminInput = z.infer<typeof adminUpdateAdminSchema>;

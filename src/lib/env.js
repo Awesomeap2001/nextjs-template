@@ -29,6 +29,8 @@ export const env = createEnv({
     // Encrypts secret app settings at rest. Falls back to AUTH_SECRET when
     // unset — set it explicitly so rotating AUTH_SECRET doesn't brick them.
     SETTINGS_ENCRYPTION_KEY: z.string().min(32).optional(),
+    // Bearer secret for /api/cron/*. Unset = cron endpoints disabled.
+    CRON_SECRET: z.string().min(32).optional(),
     // Email (SMTP) — optional. When unset, the email service no-ops so local
     // dev and sign-up keep working without an SMTP server.
     SMTP_HOST: z.string().optional(),
@@ -109,6 +111,7 @@ export const env = createEnv({
     DATABASE_URL: process.env.DATABASE_URL,
     NODE_ENV: process.env.NODE_ENV,
     SETTINGS_ENCRYPTION_KEY: process.env.SETTINGS_ENCRYPTION_KEY,
+    CRON_SECRET: process.env.CRON_SECRET,
     SMTP_HOST: process.env.SMTP_HOST,
     SMTP_PORT: process.env.SMTP_PORT,
     SMTP_USER: process.env.SMTP_USER,
