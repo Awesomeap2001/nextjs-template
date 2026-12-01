@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { can, PERMISSION_DENIED } from "@/constants/rbac";
 import { ROUTES } from "@/constants";
 import { logger } from "@/lib/logger";
 import { adminActor, audit, diffFields } from "@/server/audit";
@@ -36,6 +37,7 @@ export async function adminCreatePost(
   input: BlogPostInput,
 ): Promise<AdminBlogActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "blog.manage")) return { error: PERMISSION_DENIED };
 
   const parsed = blogPostSchema.safeParse(input);
   if (!parsed.success) {
@@ -62,6 +64,7 @@ export async function adminUpdatePost(
   input: UpdateBlogPostInput,
 ): Promise<AdminBlogActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "blog.manage")) return { error: PERMISSION_DENIED };
 
   const parsed = updateBlogPostSchema.safeParse(input);
   if (!parsed.success) {
@@ -96,6 +99,7 @@ export async function adminSetPostStatus(input: {
   status: BlogPostStatus;
 }): Promise<AdminBlogActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "blog.manage")) return { error: PERMISSION_DENIED };
 
   const parsed = setBlogPostStatusSchema.safeParse(input);
   if (!parsed.success) return { error: "Invalid input" };
@@ -126,6 +130,7 @@ export async function adminDeletePost(
   id: string,
 ): Promise<AdminBlogActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "blog.manage")) return { error: PERMISSION_DENIED };
 
   const parsed = updateBlogPostSchema.shape.id.safeParse(id);
   if (!parsed.success) return { error: "Invalid input" };

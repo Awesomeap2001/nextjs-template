@@ -19,6 +19,7 @@ import { type SentNotificationRow } from "./use-sent-notifications";
 
 export interface SentNotificationActions {
   onView: (row: SentNotificationRow) => void;
+  canSend: boolean;
   onDelete: (row: SentNotificationRow) => void;
 }
 
@@ -116,14 +117,18 @@ export function getColumns(
                 <EyeIcon />
                 View
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => actions.onDelete(row)}
-              >
-                <Trash2Icon />
-                Delete
-              </DropdownMenuItem>
+              {actions.canSend && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => actions.onDelete(row)}
+                  >
+                    <Trash2Icon />
+                    Delete
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

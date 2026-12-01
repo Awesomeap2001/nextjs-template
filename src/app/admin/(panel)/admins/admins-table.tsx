@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { ADMIN_ROLE_KEYS, ADMIN_ROLES } from "@/constants/rbac";
 import { resetAdminTotp } from "@/actions/admin";
 import { AdminSessionsDialog } from "@/components/admin/admin-sessions-dialog";
 
@@ -75,7 +76,7 @@ const SORTABLE_COLUMNS = new Set([
   "updatedAt",
 ]);
 const PAGE_SIZES = new Set([10, 20, 30, 50, 100]);
-const ROLES = new Set<AdminRoleFilter>(["admin", "superadmin"]);
+const ROLES = new Set<string>(ADMIN_ROLE_KEYS);
 
 function stateFromUrl(params: {
   get(name: string): string | null;
@@ -135,11 +136,16 @@ function tableReducer(state: TableState, action: TableAction): TableState {
 
 interface AdminsTableProps {
   currentAdminId: string;
-  /** Superadmin only — plain admins get a read-only table. */
+  currentRole: string;
+  /** Without `admins.manage` the table is read-only. */
   canManage: boolean;
 }
 
-export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
+export function AdminsTable({
+  currentAdminId,
+  currentRole,
+  canManage,
+}: AdminsTableProps) {
   // State inits from the URL once; after that the URL just mirrors the reducer.
   const searchParams = useSearchParams();
   const [table, dispatch] = React.useReducer(
@@ -192,6 +198,7 @@ export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
     () =>
       getColumns({
         currentAdminId,
+        currentRole,
         canManage,
         onPreview: setPreviewAdmin,
         onEdit: (admin) => {
@@ -202,7 +209,7 @@ export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
         onResetTotp: setResettingTotp,
         onSessions: setSessionsAdmin,
       }),
-    [currentAdminId, canManage],
+    [currentAdminId, currentRole, canManage],
   );
 
   return (
@@ -243,8 +250,11 @@ export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All roles</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="superadmin">Superadmin</SelectItem>
+              {ADMIN_ROLE_KEYS.map((role) => (
+                <SelectItem key={role} value={role}>
+                  {ADMIN_ROLES[role].label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -275,6 +285,7 @@ export function AdminsTable({ currentAdminId, canManage }: AdminsTableProps) {
         }}
         admin={editingAdmin}
         currentAdminId={currentAdminId}
+        currentRole={currentRole}
       />
 
       <AdminSessionsDialog

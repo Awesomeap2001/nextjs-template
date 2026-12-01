@@ -1,6 +1,7 @@
 import { type Metadata } from "next";
 
-import { requireAdmin } from "@/server/auth/admin";
+import { can } from "@/constants/rbac";
+import { requirePermission } from "@/server/auth/admin";
 import { BlogTable } from "./blog-table";
 
 export const metadata: Metadata = {
@@ -9,6 +10,6 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminBlogPage() {
-  await requireAdmin();
-  return <BlogTable />;
+  const admin = await requirePermission("blog.view");
+  return <BlogTable canManage={can(admin, "blog.manage")} />;
 }

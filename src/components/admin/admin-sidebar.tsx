@@ -16,6 +16,7 @@ import { usePathname } from "next/navigation";
 import type * as React from "react";
 
 import { ROUTES } from "@/constants";
+import { type AdminPermission } from "@/constants/rbac";
 import {
   Collapsible,
   CollapsibleContent,
@@ -38,26 +39,70 @@ import {
 
 type IconType = React.ComponentType<{ className?: string }>;
 
-type AdminNavSubItem = { label: string; href: string };
+type AdminNavSubItem = {
+  label: string;
+  href: string;
+  permission?: AdminPermission;
+};
 
 /**
  * A nav entry is either a **flat link** (has `href`, no `items`) or a
  * **collapsible group** (has `items`, no `href`). The renderer branches on
  * whether `items` is present, so both styles work from one config.
  */
-type AdminNavItem =
-  | { label: string; icon: IconType; href: string; items?: never }
-  | { label: string; icon: IconType; items: AdminNavSubItem[]; href?: never };
+type AdminNavItem = {
+  label: string;
+  icon: IconType;
+  permission?: AdminPermission;
+} & (
+  | { href: string; items?: never }
+  | { items: AdminNavSubItem[]; href?: never }
+);
 
 const navItems: AdminNavItem[] = [
   { label: "Dashboard", icon: LayoutDashboardIcon, href: ROUTES.admin },
-  { label: "Users", icon: UsersIcon, href: "/admin/users" },
-  { label: "Admins", icon: ShieldIcon, href: "/admin/admins" },
-  { label: "Blog", icon: NewspaperIcon, href: ROUTES.adminBlog },
-  { label: "Contact Messages", icon: InboxIcon, href: "/admin/messages" },
-  { label: "Notifications", icon: BellIcon, href: ROUTES.adminNotifications },
-  { label: "Settings", icon: Settings2Icon, href: "/admin/settings" },
-  { label: "Audit log", icon: ScrollTextIcon, href: ROUTES.adminAuditLog },
+  {
+    label: "Users",
+    icon: UsersIcon,
+    href: "/admin/users",
+    permission: "users.view",
+  },
+  {
+    label: "Admins",
+    icon: ShieldIcon,
+    href: "/admin/admins",
+    permission: "admins.view",
+  },
+  {
+    label: "Blog",
+    icon: NewspaperIcon,
+    href: ROUTES.adminBlog,
+    permission: "blog.view",
+  },
+  {
+    label: "Contact Messages",
+    icon: InboxIcon,
+    href: "/admin/messages",
+    permission: "messages.view",
+  },
+  {
+    label: "Notifications",
+    icon: BellIcon,
+    href: ROUTES.adminNotifications,
+    permission: "notifications.view",
+  },
+  {
+    label: "Settings",
+    icon: Settings2Icon,
+    href: "/admin/settings",
+    permission: "settings.view",
+  },
+  {
+    label: "Audit log",
+    icon: ScrollTextIcon,
+    href: ROUTES.adminAuditLog,
+    permission: "audit.view",
+  },
   // Collapsible (dropdown) example — give an item `items` instead of `href`:
   // {
   //   label: "Settings",
@@ -78,8 +123,25 @@ function useIsActive() {
       : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function AdminSidebar(props: React.ComponentProps<typeof Sidebar>) {
+// Hiding links is UX only — pages, actions and API routes enforce permissions.
+function visibleNavItems(permissions: readonly AdminPermission[]) {
+  const allowed = (p?: AdminPermission) => !p || permissions.includes(p);
+  return navItems.flatMap((item): AdminNavItem[] => {
+    if (!allowed(item.permission)) return [];
+    if (!item.items) return [item];
+    const items = item.items.filter((sub) => allowed(sub.permission));
+    return items.length ? [{ ...item, items }] : [];
+  });
+}
+
+export function AdminSidebar({
+  permissions,
+  ...props
+}: React.ComponentProps<typeof Sidebar> & {
+  permissions: readonly AdminPermission[];
+}) {
   const isActive = useIsActive();
+  const items = visibleNavItems(permissions);
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -103,7 +165,7 @@ export function AdminSidebar(props: React.ComponentProps<typeof Sidebar>) {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) =>
+              {items.map((item) =>
                 item.items ? (
                   <CollapsibleNavItem
                     key={item.label}

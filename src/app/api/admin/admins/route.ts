@@ -14,4 +14,4 @@ export const GET = withAdminHandler(async (req: NextRequest) => {
 
   const result = await listAdmins(parsed.data);
   return apiSuccess(result, "Admins fetched");
-});
+}, "admins.view");

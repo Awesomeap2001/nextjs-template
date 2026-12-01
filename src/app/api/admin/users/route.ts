@@ -10,14 +10,18 @@ import { apiSuccess, HttpError, withAdminHandler } from "@/server/api";
  * (the route still guards itself — the proxy's `/api/admin` check is only
  * defense in depth).
  */
-export const GET = withAdminHandler(async (req: NextRequest) => {
-  const parsed = listUsersQuerySchema.safeParse(
-    Object.fromEntries(req.nextUrl.searchParams),
-  );
-  if (!parsed.success) {
-    throw HttpError.badRequest("Invalid query", parsed.error.flatten());
-  }
+export const GET = withAdminHandler(
+  async (req: NextRequest) => {
+    const parsed = listUsersQuerySchema.safeParse(
+      Object.fromEntries(req.nextUrl.searchParams),
+    );
+    if (!parsed.success) {
+      throw HttpError.badRequest("Invalid query", parsed.error.flatten());
+    }
 
-  const result = await listUsers(parsed.data);
-  return apiSuccess(result, "Users fetched");
-});
+    const result = await listUsers(parsed.data);
+    return apiSuccess(result, "Users fetched");
+    // The notification recipient picker searches users too.
+  },
+  ["users.view", "notifications.send"],
+);

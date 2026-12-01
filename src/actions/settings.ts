@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { can, PERMISSION_DENIED } from "@/constants/rbac";
 import { logger } from "@/lib/logger";
 import { adminActor, audit } from "@/server/audit";
 import { requireAdmin } from "@/server/auth/admin";
@@ -52,14 +53,15 @@ export async function adminUpdateSettings(
   input: UpdateSettingsInput,
 ): Promise<SettingsActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "settings.manage")) return { error: PERMISSION_DENIED };
 
   const parsed = updateSettingsSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  if (touchesSecret(parsed.data) && admin.role !== "superadmin") {
-    return { error: "Only a superadmin can change secret settings" };
+  if (touchesSecret(parsed.data) && !can(admin, "settings.secrets")) {
+    return { error: "You don't have permission to change secret settings" };
   }
 
   const changes = await settingChanges(parsed.data);
@@ -88,7 +90,7 @@ export async function adminUpdateSettings(
   return { success: "Settings saved" };
 }
 
-/** Remove a stored secret (falls back to "not set"). Superadmin only. */
+/** Remove a stored secret (falls back to "not set"). Needs `settings.secrets`. */
 export async function adminClearSecretSetting(
   key: SettingKey,
 ): Promise<SettingsActionState> {
@@ -97,9 +99,7 @@ export async function adminClearSecretSetting(
   if (!isSettingKey(key) || !SETTINGS[key].secret) {
     return { error: "Unknown secret setting" };
   }
-  if (admin.role !== "superadmin") {
-    return { error: "Only a superadmin can remove secret settings" };
-  }
+  if (!can(admin, "settings.secrets")) return { error: PERMISSION_DENIED };
 
   await clearSetting(key);
   logger.info("Admin cleared secret setting", { adminId: admin.id, key });

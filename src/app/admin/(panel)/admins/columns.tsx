@@ -10,6 +10,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
+import { adminRoleLabel, roleCovers } from "@/constants/rbac";
 import { auditLogHref } from "@/constants/audit";
 import { formatDateTime } from "@/lib/date";
 import { type ColumnDef } from "@/components/ui/data-table";
@@ -28,7 +29,8 @@ import { type AdminRow } from "./use-admins";
 
 export interface AdminRowActions {
   currentAdminId: string;
-  /** Superadmin only — plain admins get a read-only table. */
+  currentRole: string;
+  /** Without `admins.manage` the table is read-only. */
   canManage: boolean;
   /** Open the avatar in the image preview lightbox. */
   onPreview: (admin: AdminRow) => void;
@@ -90,11 +92,8 @@ export function getColumns(actions: AdminRowActions): ColumnDef<AdminRow>[] {
       accessorKey: "role",
       enableSorting: true,
       cell: ({ row }) => (
-        <Badge
-          variant={row.role === "superadmin" ? "default" : "secondary"}
-          className="capitalize"
-        >
-          {row.role}
+        <Badge variant={row.role === "superadmin" ? "default" : "secondary"}>
+          {adminRoleLabel(row.role)}
         </Badge>
       ),
     },
@@ -127,50 +126,52 @@ export function getColumns(actions: AdminRowActions): ColumnDef<AdminRow>[] {
       id: "actions",
       header: "",
       sticky: "right",
-      cell: ({ row }) => (
-        <div className="flex justify-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
-                <MoreHorizontalIcon />
-                <span className="sr-only">Open menu</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem onClick={() => actions.onEdit(row)}>
-                <PencilIcon />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => actions.onSessions(row)}>
-                <MonitorSmartphoneIcon />
-                Sessions
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href={auditLogHref({ actorId: row.id }, row.email)}>
-                  <HistoryIcon />
-                  View activity
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={row.id === actions.currentAdminId}
-                onClick={() => actions.onResetTotp(row)}
-              >
-                <ShieldOffIcon />
-                Reset 2FA
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                disabled={row.id === actions.currentAdminId}
-                onClick={() => actions.onDelete(row)}
-              >
-                <Trash2Icon />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      ),
+      // Rows above the viewer's own access get no menu (the server refuses anyway).
+      cell: ({ row }) =>
+        roleCovers(actions.currentRole, row.role) && (
+          <div className="flex justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm">
+                  <MoreHorizontalIcon />
+                  <span className="sr-only">Open menu</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuItem onClick={() => actions.onEdit(row)}>
+                  <PencilIcon />
+                  Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => actions.onSessions(row)}>
+                  <MonitorSmartphoneIcon />
+                  Sessions
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href={auditLogHref({ actorId: row.id }, row.email)}>
+                    <HistoryIcon />
+                    View activity
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={row.id === actions.currentAdminId}
+                  onClick={() => actions.onResetTotp(row)}
+                >
+                  <ShieldOffIcon />
+                  Reset 2FA
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={row.id === actions.currentAdminId}
+                  onClick={() => actions.onDelete(row)}
+                >
+                  <Trash2Icon />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ),
     });
   }
 

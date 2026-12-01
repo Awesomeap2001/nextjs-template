@@ -1,6 +1,7 @@
 import { type Metadata } from "next";
 
-import { requireAdmin } from "@/server/auth/admin";
+import { can } from "@/constants/rbac";
+import { requirePermission } from "@/server/auth/admin";
 import { getSetting } from "@/services/settings";
 import { AuditLogTable } from "./audit-log-table";
 
@@ -10,11 +11,11 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminAuditLogPage() {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("audit.view");
   const retentionDays = await getSetting("auditLogRetentionDays");
   return (
     <AuditLogTable
-      canPurge={admin.role === "superadmin"}
+      canPurge={can(admin, "audit.purge")}
       retentionDays={retentionDays}
     />
   );

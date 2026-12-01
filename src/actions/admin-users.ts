@@ -1,5 +1,6 @@
 "use server";
 
+import { can, PERMISSION_DENIED } from "@/constants/rbac";
 import { logger } from "@/lib/logger";
 import { adminActor, audit, diffFields } from "@/server/audit";
 import { requireAdmin } from "@/server/auth/admin";
@@ -30,6 +31,7 @@ export async function adminCreateUser(
   input: AdminCreateUserInput,
 ): Promise<AdminUserActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "users.manage")) return { error: PERMISSION_DENIED };
 
   const parsed = adminCreateUserSchema.safeParse(input);
   if (!parsed.success) {
@@ -57,6 +59,7 @@ export async function adminUpdateUser(
   input: AdminUpdateUserInput,
 ): Promise<AdminUserActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "users.manage")) return { error: PERMISSION_DENIED };
 
   const parsed = adminUpdateUserSchema.safeParse(input);
   if (!parsed.success) {
@@ -105,6 +108,7 @@ export async function adminDeleteUser(
   id: string,
 ): Promise<AdminUserActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "users.manage")) return { error: PERMISSION_DENIED };
 
   const user = await getUserById(id);
   if (!user) return { error: "User not found" };
@@ -125,6 +129,7 @@ export async function adminSetUserVerified(
   verified: boolean,
 ): Promise<AdminUserActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "users.manage")) return { error: PERMISSION_DENIED };
 
   const user = await getUserById(id);
   if (!user) return { error: "User not found" };

@@ -1,7 +1,8 @@
 import { type Metadata } from "next";
 
 import { Separator } from "@/components/ui/separator";
-import { requireAdmin } from "@/server/auth/admin";
+import { can } from "@/constants/rbac";
+import { requirePermission } from "@/server/auth/admin";
 import { getSettingsForAdmin } from "@/services/settings";
 import { SettingsForms } from "./settings-forms";
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SettingsPage() {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("settings.view");
   const rows = await getSettingsForAdmin();
 
   return (
@@ -26,7 +27,8 @@ export default async function SettingsPage() {
       <Separator className="my-6" />
       <SettingsForms
         rows={rows}
-        canManageSecrets={admin.role === "superadmin"}
+        canManage={can(admin, "settings.manage")}
+        canManageSecrets={can(admin, "settings.secrets")}
       />
     </div>
   );

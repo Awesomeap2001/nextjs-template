@@ -12,6 +12,7 @@ import {
   APP_URL,
   ROUTES,
 } from "@/constants";
+import { can, PERMISSION_DENIED, roleCovers } from "@/constants/rbac";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { sendPasswordResetEmail } from "@/services/email";
@@ -336,18 +337,18 @@ export async function adminLogout() {
   redirect(ROUTES.adminLogin);
 }
 
-/** Create another admin (superadmin only). */
 export async function createAdmin(
   input: AdminCreateAdminInput,
 ): Promise<AdminActionState> {
   const session = await requireAdmin();
-  if (session.role !== "superadmin") {
-    return { error: "Only a superadmin can create admins" };
-  }
+  if (!can(session, "admins.manage")) return { error: PERMISSION_DENIED };
 
   const parsed = adminCreateAdminSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+  if (!roleCovers(session.role, parsed.data.role)) {
+    return { error: "You can't grant a role with more access than your own" };
   }
 
   if (await isAdminEmailTaken(parsed.data.email)) {
@@ -366,14 +367,12 @@ export async function createAdmin(
   return { success: `Admin "${parsed.data.email}" created` };
 }
 
-/** Update an admin (superadmin only). Blank password keeps the current one. */
+/** Blank password keeps the current one. */
 export async function updateAdmin(
   input: AdminUpdateAdminInput,
 ): Promise<AdminActionState> {
   const session = await requireAdmin();
-  if (session.role !== "superadmin") {
-    return { error: "Only a superadmin can update admins" };
-  }
+  if (!can(session, "admins.manage")) return { error: PERMISSION_DENIED };
 
   const parsed = adminUpdateAdminSchema.safeParse(input);
   if (!parsed.success) {
@@ -382,6 +381,12 @@ export async function updateAdmin(
 
   const target = await getAdminById(parsed.data.id);
   if (!target) return { error: "Admin not found" };
+  if (
+    !roleCovers(session.role, target.role) ||
+    !roleCovers(session.role, parsed.data.role)
+  ) {
+    return { error: "You can't manage a role with more access than your own" };
+  }
 
   // Demoting yourself could lock the panel out of superadmins entirely.
   if (parsed.data.id === session.id && parsed.data.role !== session.role) {
@@ -489,7 +494,7 @@ export async function changeAdminPassword(
 
 /**
  * Revoke one session from the sessions page. Own sessions always; other
- * admins' only as superadmin. The current session is refused — that's logout.
+ * admins' only with `admins.manage` over their role. The current session is refused — that's logout.
  */
 export async function revokeAdminSession(
   sessionId: string,
@@ -502,8 +507,15 @@ export async function revokeAdminSession(
 
   const target = await getAdminSessionById(sessionId);
   if (!target) return { error: "Session not found" };
-  if (target.adminId !== current.id && current.role !== "superadmin") {
-    return { error: "Only a superadmin can revoke other admins' sessions" };
+  if (target.adminId !== current.id) {
+    const owner = await getAdminById(target.adminId);
+    if (
+      !can(current, "admins.manage") ||
+      !owner ||
+      !roleCovers(current.role, owner.role)
+    ) {
+      return { error: PERMISSION_DENIED };
+    }
   }
 
   await deleteAdminSession(sessionId);
@@ -627,21 +639,22 @@ export async function disableAdminTotp(
   return { success: "Two-factor authentication disabled." };
 }
 
-/** Lockout recovery: a superadmin removes another admin's 2FA. */
+/** Lockout recovery: remove another admin's 2FA. */
 export async function resetAdminTotp(id: string): Promise<AdminActionState> {
   const current = await requireAdmin();
-  if (current.role !== "superadmin") {
-    return { error: "Only a superadmin can reset 2FA" };
-  }
+  if (!can(current, "admins.manage")) return { error: PERMISSION_DENIED };
   if (id === current.id) {
     return { error: "Disable your own 2FA from the account menu" };
   }
 
   const target = await getAdminById(id);
   if (!target) return { error: "Admin not found" };
+  if (!roleCovers(current.role, target.role)) {
+    return { error: PERMISSION_DENIED };
+  }
 
   await clearAdminTotp(id);
-  logger.info("Admin 2FA reset by superadmin", {
+  logger.info("Admin 2FA reset by another admin", {
     adminId: current.id,
     targetId: id,
   });
@@ -656,11 +669,11 @@ export async function resetAdminTotp(id: string): Promise<AdminActionState> {
 export async function deleteAdmin(id: string): Promise<AdminActionState> {
   const current = await requireAdmin();
 
-  if (current.role !== "superadmin") {
-    logger.warn("Non-superadmin attempted admin deletion", {
+  if (!can(current, "admins.manage")) {
+    logger.warn("Admin without admins.manage attempted admin deletion", {
       adminId: current.id,
     });
-    return { error: "Only a superadmin can delete admins" };
+    return { error: PERMISSION_DENIED };
   }
 
   if (id === current.id) {
@@ -669,6 +682,9 @@ export async function deleteAdmin(id: string): Promise<AdminActionState> {
 
   const target = await getAdminById(id);
   if (!target) return { error: "Admin not found" };
+  if (!roleCovers(current.role, target.role)) {
+    return { error: PERMISSION_DENIED };
+  }
 
   await deleteAdminById(id);
   logger.info("Admin deleted", { adminId: current.id, deletedId: id });

@@ -37,7 +37,7 @@ import {
   type SentNotificationRow,
 } from "./use-sent-notifications";
 
-export function NotificationsTable() {
+export function NotificationsTable({ canSend }: { canSend: boolean }) {
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(10);
   const [search, setSearch] = React.useState("");
@@ -59,8 +59,8 @@ export function NotificationsTable() {
   const deleteNotification = useDeleteNotification();
 
   const columns = React.useMemo(
-    () => getColumns({ onView: setViewing, onDelete: setDeleting }),
-    [],
+    () => getColumns({ onView: setViewing, onDelete: setDeleting, canSend }),
+    [canSend],
   );
 
   return (
@@ -68,10 +68,12 @@ export function NotificationsTable() {
       <AdminHeader
         title="Notifications"
         actions={
-          <Button onClick={() => setSendOpen(true)}>
-            <PlusIcon />
-            New notification
-          </Button>
+          canSend && (
+            <Button onClick={() => setSendOpen(true)}>
+              <PlusIcon />
+              New notification
+            </Button>
+          )
         }
       />
 

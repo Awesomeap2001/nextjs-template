@@ -12,4 +12,4 @@ export const GET = withAdminHandler(async (req: NextRequest) => {
     throw HttpError.badRequest("Invalid query", parsed.error.flatten());
   }
   return apiSuccess(await listBlogPostsAdmin(parsed.data), "Posts fetched");
-});
+}, "blog.view");

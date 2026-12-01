@@ -1,5 +1,7 @@
 import { type Metadata } from "next";
 
+import { can } from "@/constants/rbac";
+import { requirePermission } from "@/server/auth/admin";
 import { MessagesTable } from "./messages-table";
 
 export const metadata: Metadata = {
@@ -7,7 +9,7 @@ export const metadata: Metadata = {
   description: "Contact-form messages from visitors and users.",
 };
 
-export default function AdminMessagesPage() {
-  // Auth is gated by `proxy.ts` + the `(panel)` layout's `requireAdmin()`.
-  return <MessagesTable />;
+export default async function AdminMessagesPage() {
+  const admin = await requirePermission("messages.view");
+  return <MessagesTable canManage={can(admin, "messages.manage")} />;
 }

@@ -2,7 +2,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
-import { ADMIN_COOKIE } from "@/constants";
+import { ADMIN_COOKIE, ROUTES } from "@/constants";
+import { can, type AdminPermission } from "@/constants/rbac";
 import { getValidAdminSession } from "@/services/admin-session";
 import { verifyAdminToken, type AdminTokenPayload } from "./admin-token";
 
@@ -43,5 +44,14 @@ export const getAdminSession = cache(
 export async function requireAdmin(): Promise<AdminTokenPayload> {
   const admin = await getAdminSession();
   if (!admin) redirect("/admin/login");
+  return admin;
+}
+
+/** Page gate: admins without the permission land on the dashboard. */
+export async function requirePermission(
+  permission: AdminPermission,
+): Promise<AdminTokenPayload> {
+  const admin = await requireAdmin();
+  if (!can(admin, permission)) redirect(ROUTES.admin);
   return admin;
 }

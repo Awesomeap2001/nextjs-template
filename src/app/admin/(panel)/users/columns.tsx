@@ -31,6 +31,7 @@ import { type AdminUserRow } from "./use-users";
 export interface UserRowActions {
   /** Open the avatar in the image preview lightbox. */
   onPreview: (user: AdminUserRow) => void;
+  canManage: boolean;
   onEdit: (user: AdminUserRow) => void;
   onDelete: (user: AdminUserRow) => void;
   onToggleVerified: (user: AdminUserRow) => void;
@@ -143,14 +144,20 @@ export function getColumns(actions: UserRowActions): ColumnDef<AdminUserRow>[] {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem onClick={() => actions.onEdit(row)}>
-                <PencilIcon />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => actions.onToggleVerified(row)}>
-                {row.emailVerified ? <BadgeXIcon /> : <BadgeCheckIcon />}
-                {row.emailVerified ? "Mark unverified" : "Mark verified"}
-              </DropdownMenuItem>
+              {actions.canManage && (
+                <>
+                  <DropdownMenuItem onClick={() => actions.onEdit(row)}>
+                    <PencilIcon />
+                    Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => actions.onToggleVerified(row)}
+                  >
+                    {row.emailVerified ? <BadgeXIcon /> : <BadgeCheckIcon />}
+                    {row.emailVerified ? "Mark unverified" : "Mark verified"}
+                  </DropdownMenuItem>
+                </>
+              )}
               {actions.onImpersonate && (
                 <DropdownMenuItem onClick={() => actions.onImpersonate?.(row)}>
                   <VenetianMaskIcon />
@@ -168,14 +175,18 @@ export function getColumns(actions: UserRowActions): ColumnDef<AdminUserRow>[] {
                   View activity
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => actions.onDelete(row)}
-              >
-                <Trash2Icon />
-                Delete
-              </DropdownMenuItem>
+              {actions.canManage && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => actions.onDelete(row)}
+                  >
+                    <Trash2Icon />
+                    Delete
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

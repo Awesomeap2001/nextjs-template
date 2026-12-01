@@ -15,4 +15,4 @@ export const GET = withAdminHandler(async (req: NextRequest) => {
     await listSentNotifications(parsed.data),
     "Sent notifications fetched",
   );
-});
+}, "notifications.view");

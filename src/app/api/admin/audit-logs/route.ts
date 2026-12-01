@@ -13,4 +13,4 @@ export const GET = withAdminHandler(async (req: NextRequest) => {
   }
 
   return apiSuccess(await listAuditLogs(parsed.data), "Audit log fetched");
-});
+}, "audit.view");

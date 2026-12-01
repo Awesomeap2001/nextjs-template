@@ -13,6 +13,7 @@ import {
   updateAdmin,
   type AdminActionState,
 } from "@/actions/admin";
+import { type AdminRole } from "@/constants/rbac";
 import { api } from "@/lib/api-client";
 import { type ApiResponse } from "@/server/api/response";
 import { type SortDirection } from "@/components/ui/data-table";
@@ -38,7 +39,7 @@ export interface ListAdminsResponse {
   totalCount: number;
 }
 
-export type AdminRoleFilter = "all" | "admin" | "superadmin";
+export type AdminRoleFilter = "all" | AdminRole;
 
 export interface UseAdminsParams {
   page: number;

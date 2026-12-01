@@ -1,5 +1,6 @@
 "use server";
 
+import { can, PERMISSION_DENIED } from "@/constants/rbac";
 import { logger } from "@/lib/logger";
 import { adminActor, audit } from "@/server/audit";
 import { requireAdmin } from "@/server/auth/admin";
@@ -13,12 +14,10 @@ export interface AdminAuditActionState {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Delete entries older than the retention setting. Superadmin only; the purge is itself audited. */
+/** Delete entries older than the retention setting. Needs `audit.purge`; the purge is itself audited. */
 export async function adminPurgeAuditLogs(): Promise<AdminAuditActionState> {
   const admin = await requireAdmin();
-  if (admin.role !== "superadmin") {
-    return { error: "Only a superadmin can purge the audit log" };
-  }
+  if (!can(admin, "audit.purge")) return { error: PERMISSION_DENIED };
 
   const retentionDays = await getSetting("auditLogRetentionDays");
   if (!retentionDays) {

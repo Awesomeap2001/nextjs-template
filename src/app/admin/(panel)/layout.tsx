@@ -1,6 +1,7 @@
 import { type Metadata } from "next";
 
 import { APP_NAME } from "@/constants";
+import { adminRoleLabel, permissionsForRole } from "@/constants/rbac";
 import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { AdminUserMenu } from "@/components/admin/admin-user-menu";
@@ -35,7 +36,7 @@ export default async function AdminPanelLayout({
 
   return (
     <SidebarProvider>
-      <AdminSidebar />
+      <AdminSidebar permissions={permissionsForRole(session.role)} />
       <SidebarInset className="min-w-0">
         <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
           <div className="flex items-center gap-2">
@@ -51,7 +52,7 @@ export default async function AdminPanelLayout({
             <AdminUserMenu
               name={admin?.name}
               email={session.email}
-              role={session.role}
+              role={adminRoleLabel(session.role)}
               totpEnabled={!!admin?.totpEnabledAt}
               imageUrl={getMediaUrl(admin?.image)}
               maxImageSizeMb={env.STORAGE_MAX_FILE_SIZE_MB}

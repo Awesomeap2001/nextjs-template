@@ -127,7 +127,7 @@ function tableReducer(state: TableState, action: TableAction): TableState {
   }
 }
 
-export function MessagesTable() {
+export function MessagesTable({ canManage }: { canManage: boolean }) {
   // State inits from the URL once; after that the URL just mirrors the reducer.
   const searchParams = useSearchParams();
   const [table, dispatch] = React.useReducer(
@@ -173,8 +173,9 @@ export function MessagesTable() {
       getColumns({
         onView: setViewingMessage,
         onDelete: setDeletingMessage,
+        canManage,
       }),
-    [],
+    [canManage],
   );
 
   return (
@@ -229,6 +230,7 @@ export function MessagesTable() {
       />
 
       <ViewMessageDialog
+        canManage={canManage}
         open={viewingMessage !== null}
         onOpenChange={(open) => {
           if (!open) setViewingMessage(null);

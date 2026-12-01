@@ -68,10 +68,15 @@ const CATEGORY_ICONS: Record<
 
 interface SettingsFormsProps {
   rows: AdminSettingRow[];
+  canManage: boolean;
   canManageSecrets: boolean;
 }
 
-export function SettingsForms({ rows, canManageSecrets }: SettingsFormsProps) {
+export function SettingsForms({
+  rows,
+  canManage,
+  canManageSecrets,
+}: SettingsFormsProps) {
   const rowByKey = new Map(rows.map((r) => [r.key, r]));
 
   return (
@@ -104,6 +109,7 @@ export function SettingsForms({ rows, canManageSecrets }: SettingsFormsProps) {
               categoryId={category.id}
               keys={keys}
               rowByKey={rowByKey}
+              canManage={canManage}
               canManageSecrets={canManageSecrets}
             />
           </section>
@@ -145,11 +151,13 @@ function CategoryCard({
   categoryId,
   keys,
   rowByKey,
+  canManage,
   canManageSecrets,
 }: {
   categoryId: SettingCategoryId;
   keys: SettingKey[];
   rowByKey: Map<SettingKey, AdminSettingRow>;
+  canManage: boolean;
   canManageSecrets: boolean;
 }) {
   const router = useRouter();
@@ -183,20 +191,23 @@ function CategoryCard({
     <Card>
       <form onSubmit={onSubmit} noValidate>
         <CardContent>
-          <FieldGroup>
-            {keys.map((key, i) => (
-              <React.Fragment key={key}>
-                {i > 0 && <FieldSeparator />}
-                <SettingField
-                  settingKey={key}
-                  form={form}
-                  error={errors[key]}
-                  isSet={rowByKey.get(key)?.isSet ?? false}
-                  canManageSecrets={canManageSecrets}
-                />
-              </React.Fragment>
-            ))}
-          </FieldGroup>
+          {/* Disables every control inside, Radix triggers included (they're buttons). */}
+          <fieldset disabled={!canManage} className="contents">
+            <FieldGroup>
+              {keys.map((key, i) => (
+                <React.Fragment key={key}>
+                  {i > 0 && <FieldSeparator />}
+                  <SettingField
+                    settingKey={key}
+                    form={form}
+                    error={errors[key]}
+                    isSet={rowByKey.get(key)?.isSet ?? false}
+                    canManageSecrets={canManageSecrets}
+                  />
+                </React.Fragment>
+              ))}
+            </FieldGroup>
+          </fieldset>
         </CardContent>
         <CardFooter className="mt-(--card-spacing) justify-between gap-4">
           <p
@@ -214,22 +225,28 @@ function CategoryCard({
               "Using defaults"
             )}
           </p>
-          <div className="flex shrink-0 items-center gap-2">
-            {isDirty && !isSubmitting && (
+          {canManage && (
+            <div className="flex shrink-0 items-center gap-2">
+              {isDirty && !isSubmitting && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => form.reset()}
+                >
+                  Reset
+                </Button>
+              )}
               <Button
-                type="button"
-                variant="ghost"
+                type="submit"
                 size="sm"
-                onClick={() => form.reset()}
+                disabled={!isDirty || isSubmitting}
               >
-                Reset
+                {isSubmitting && <Spinner className="size-4" />}
+                {isSubmitting ? "Saving…" : "Save changes"}
               </Button>
-            )}
-            <Button type="submit" size="sm" disabled={!isDirty || isSubmitting}>
-              {isSubmitting && <Spinner className="size-4" />}
-              {isSubmitting ? "Saving…" : "Save changes"}
-            </Button>
-          </div>
+            </div>
+          )}
         </CardFooter>
       </form>
     </Card>

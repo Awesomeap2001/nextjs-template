@@ -1,6 +1,7 @@
 import { type Metadata } from "next";
 
-import { requireAdmin } from "@/server/auth/admin";
+import { can } from "@/constants/rbac";
+import { requirePermission } from "@/server/auth/admin";
 import { NotificationsTable } from "./notifications-table";
 
 export const metadata: Metadata = {
@@ -9,6 +10,6 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminNotificationsPage() {
-  await requireAdmin();
-  return <NotificationsTable />;
+  const admin = await requirePermission("notifications.view");
+  return <NotificationsTable canSend={can(admin, "notifications.send")} />;
 }

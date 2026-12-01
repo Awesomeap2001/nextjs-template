@@ -26,4 +26,4 @@ export const POST = withAdminHandler(async (req) => {
   }
 
   return apiSuccess({ key, url: getMediaUrl(key) }, "Image uploaded", 201);
-});
+}, "blog.manage");

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ADMIN_ROLE_KEYS } from "@/constants/rbac";
 import { dobSchema } from "@/validations/profile";
 
 /** Admin sign-in form. */
@@ -102,7 +103,7 @@ export const adminUpdateUserSchema = z.object({
 /** Client-side form variant (`id` comes from the row, not a field). */
 export const adminEditUserFormSchema = adminUpdateUserSchema.omit({ id: true });
 
-export const adminRoleSchema = z.enum(["admin", "superadmin"]);
+export const adminRoleSchema = z.enum(ADMIN_ROLE_KEYS);
 
 /** Query for `GET /api/admin/sessions` — omitted adminId = the caller's own. */
 export const adminSessionsQuerySchema = z.object({
@@ -156,7 +157,6 @@ export type ChangeAdminPasswordInput = z.infer<
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 export type AdminCreateUserInput = z.infer<typeof adminCreateUserSchema>;
 export type AdminUpdateUserInput = z.infer<typeof adminUpdateUserSchema>;
-export type AdminRole = z.infer<typeof adminRoleSchema>;
 export type ListAdminsQuery = z.infer<typeof listAdminsQuerySchema>;
 export type AdminCreateAdminInput = z.infer<typeof adminCreateAdminSchema>;
 export type AdminUpdateAdminInput = z.infer<typeof adminUpdateAdminSchema>;

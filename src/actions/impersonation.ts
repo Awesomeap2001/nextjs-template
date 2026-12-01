@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { can, PERMISSION_DENIED } from "@/constants/rbac";
 import { ROUTES } from "@/constants";
 import { logger } from "@/lib/logger";
 import { adminActor, audit } from "@/server/audit";
@@ -22,6 +23,7 @@ export async function impersonateUser(
   userId: string,
 ): Promise<ImpersonationActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "users.impersonate")) return { error: PERMISSION_DENIED };
 
   const user = await getUserById(userId);
   if (!user) return { error: "User not found" };

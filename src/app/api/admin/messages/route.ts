@@ -14,4 +14,4 @@ export const GET = withAdminHandler(async (req: NextRequest) => {
 
   const result = await listContactMessages(parsed.data);
   return apiSuccess(result, "Messages fetched");
-});
+}, "messages.view");

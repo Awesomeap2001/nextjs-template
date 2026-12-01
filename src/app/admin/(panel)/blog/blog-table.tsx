@@ -124,7 +124,7 @@ function tableReducer(state: TableState, action: TableAction): TableState {
   }
 }
 
-export function BlogTable() {
+export function BlogTable({ canManage }: { canManage: boolean }) {
   const searchParams = useSearchParams();
   const [table, dispatch] = React.useReducer(
     tableReducer,
@@ -164,6 +164,7 @@ export function BlogTable() {
   const columns = React.useMemo(
     () =>
       getColumns({
+        canManage,
         onDelete: setDeleting,
         onToggleStatus: (post) =>
           setStatus.mutate(
@@ -178,7 +179,7 @@ export function BlogTable() {
           ),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [canManage],
   );
 
   return (
@@ -186,12 +187,14 @@ export function BlogTable() {
       <AdminHeader
         title="Blog"
         actions={
-          <Button asChild>
-            <Link href={`${ROUTES.adminBlog}/new`}>
-              <PlusIcon />
-              New post
-            </Link>
-          </Button>
+          canManage && (
+            <Button asChild>
+              <Link href={`${ROUTES.adminBlog}/new`}>
+                <PlusIcon />
+                New post
+              </Link>
+            </Button>
+          )
         }
       />
 

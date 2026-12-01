@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { env } from "@/lib/env";
-import { requireAdmin } from "@/server/auth/admin";
+import { requirePermission } from "@/server/auth/admin";
 import { getBlogPostById } from "@/services/blog";
 import { PostForm } from "../../post-form";
 
@@ -17,7 +17,7 @@ export default async function EditBlogPostPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireAdmin();
+  await requirePermission("blog.manage");
   const { id } = await params;
   // Non-uuid ids would make Postgres throw on the uuid column — 404 instead.
   if (!z.string().uuid().safeParse(id).success) notFound();

@@ -1,12 +1,13 @@
 import { type NextRequest } from "next/server";
 
+import { can } from "@/constants/rbac";
 import { apiSuccess, HttpError, withAdminHandler } from "@/server/api";
 import { listAdminSessions } from "@/services/admin-session";
 import { adminSessionsQuerySchema } from "@/validations/admin";
 
 /**
  * Active sessions for the sessions dialog. Own sessions for any admin;
- * another admin's only as superadmin.
+ * another admin's only with `admins.manage`.
  */
 export const GET = withAdminHandler(async (req: NextRequest, _ctx, admin) => {
   const parsed = adminSessionsQuerySchema.safeParse(
@@ -17,7 +18,7 @@ export const GET = withAdminHandler(async (req: NextRequest, _ctx, admin) => {
   }
 
   const targetId = parsed.data.adminId ?? admin.id;
-  if (targetId !== admin.id && admin.role !== "superadmin") {
+  if (targetId !== admin.id && !can(admin, "admins.manage")) {
     throw HttpError.forbidden();
   }
 

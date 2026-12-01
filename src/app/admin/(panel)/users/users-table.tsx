@@ -131,7 +131,13 @@ function tableReducer(state: TableState, action: TableAction): TableState {
   }
 }
 
-export function UsersTable({ canImpersonate }: { canImpersonate: boolean }) {
+export function UsersTable({
+  canManage,
+  canImpersonate,
+}: {
+  canManage: boolean;
+  canImpersonate: boolean;
+}) {
   // State inits from the URL once; after that the URL just mirrors the reducer.
   const searchParams = useSearchParams();
   const [table, dispatch] = React.useReducer(
@@ -183,6 +189,7 @@ export function UsersTable({ canImpersonate }: { canImpersonate: boolean }) {
     () =>
       getColumns({
         onPreview: setPreviewUser,
+        canManage,
         onEdit: (user) => {
           setEditingUser(user);
           setFormOpen(true);
@@ -205,7 +212,7 @@ export function UsersTable({ canImpersonate }: { canImpersonate: boolean }) {
           : undefined,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [canImpersonate],
+    [canManage, canImpersonate],
   );
 
   return (
@@ -213,15 +220,17 @@ export function UsersTable({ canImpersonate }: { canImpersonate: boolean }) {
       <AdminHeader
         title="Users"
         actions={
-          <Button
-            onClick={() => {
-              setEditingUser(null);
-              setFormOpen(true);
-            }}
-          >
-            <PlusIcon />
-            Add user
-          </Button>
+          canManage && (
+            <Button
+              onClick={() => {
+                setEditingUser(null);
+                setFormOpen(true);
+              }}
+            >
+              <PlusIcon />
+              Add user
+            </Button>
+          )
         }
       />
 

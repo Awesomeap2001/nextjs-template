@@ -31,22 +31,30 @@ export function ViewMessageDialog({
   open,
   onOpenChange,
   message,
+  canManage,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   message: ContactMessageRow | null;
+  canManage: boolean;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
         {/* Mounts fresh per open (Radix unmounts closed content). */}
-        {message && <MessageView message={message} />}
+        {message && <MessageView message={message} canManage={canManage} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function MessageView({ message }: { message: ContactMessageRow }) {
+function MessageView({
+  message,
+  canManage,
+}: {
+  message: ContactMessageRow;
+  canManage: boolean;
+}) {
   const setStatus = useSetMessageStatus();
   // Local copy so the select reflects the change immediately — the row prop
   // is a snapshot and won't update until the list refetches.
@@ -107,7 +115,7 @@ function MessageView({ message }: { message: ContactMessageRow }) {
               },
             );
           }}
-          disabled={setStatus.isPending}
+          disabled={!canManage || setStatus.isPending}
         >
           <SelectTrigger className="w-full sm:w-36">
             <SelectValue />

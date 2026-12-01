@@ -25,6 +25,7 @@ export function StatusBadge({ status }: { status: string }) {
 
 export interface MessageRowActions {
   onView: (message: ContactMessageRow) => void;
+  canManage: boolean;
   onDelete: (message: ContactMessageRow) => void;
 }
 
@@ -99,14 +100,18 @@ export function getColumns(
                 <EyeIcon />
                 View
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => actions.onDelete(row)}
-              >
-                <Trash2Icon />
-                Delete
-              </DropdownMenuItem>
+              {actions.canManage && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => actions.onDelete(row)}
+                  >
+                    <Trash2Icon />
+                    Delete
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

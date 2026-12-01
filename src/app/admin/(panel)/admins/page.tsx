@@ -1,6 +1,7 @@
 import { type Metadata } from "next";
 
-import { requireAdmin } from "@/server/auth/admin";
+import { can } from "@/constants/rbac";
+import { requirePermission } from "@/server/auth/admin";
 import { AdminsTable } from "./admins-table";
 
 export const metadata: Metadata = {
@@ -9,12 +10,13 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminsPage() {
-  const current = await requireAdmin();
+  const current = await requirePermission("admins.view");
 
   return (
     <AdminsTable
       currentAdminId={current.id}
-      canManage={current.role === "superadmin"}
+      canManage={can(current, "admins.manage")}
+      currentRole={current.role}
     />
   );
 }

@@ -1,7 +1,7 @@
 import { type Metadata } from "next";
 
 import { env } from "@/lib/env";
-import { requireAdmin } from "@/server/auth/admin";
+import { requirePermission } from "@/server/auth/admin";
 import { PostForm } from "../post-form";
 
 export const metadata: Metadata = {
@@ -10,6 +10,6 @@ export const metadata: Metadata = {
 };
 
 export default async function NewBlogPostPage() {
-  await requireAdmin();
+  await requirePermission("blog.manage");
   return <PostForm maxImageSizeMb={env.STORAGE_MAX_FILE_SIZE_MB} />;
 }

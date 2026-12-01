@@ -33,9 +33,6 @@ export const USER_SESSION_MAX_AGE = 60 * 60 * 24 * 30;
  */
 export const API_ACCESS_TOKEN_MAX_AGE = 60 * 15;
 
-/** Default role assigned to a newly created admin. */
-export const DEFAULT_ADMIN_ROLE = "admin";
-
 /** Cookie holding the short-lived "password ok, awaiting TOTP code" token. */
 export const ADMIN_2FA_COOKIE = "admin_2fa_pending";
 

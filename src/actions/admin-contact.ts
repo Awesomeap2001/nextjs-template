@@ -1,5 +1,6 @@
 "use server";
 
+import { can, PERMISSION_DENIED } from "@/constants/rbac";
 import { adminActor, audit } from "@/server/audit";
 import { requireAdmin } from "@/server/auth/admin";
 import {
@@ -21,6 +22,7 @@ export async function adminUpdateContactStatus(
   input: UpdateContactMessageStatusInput,
 ): Promise<AdminContactActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "messages.manage")) return { error: PERMISSION_DENIED };
 
   const parsed = updateContactMessageStatusSchema.safeParse(input);
   if (!parsed.success) {
@@ -46,6 +48,7 @@ export async function adminDeleteContactMessage(
   id: string,
 ): Promise<AdminContactActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "messages.manage")) return { error: PERMISSION_DENIED };
 
   const message = await getContactMessageById(id);
   if (!message) return { error: "Message not found" };

@@ -32,9 +32,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  ADMIN_ROLE_KEYS,
+  ADMIN_ROLES,
+  DEFAULT_ADMIN_ROLE,
+  isAdminRole,
+  roleCovers,
+  type AdminRole,
+} from "@/constants/rbac";
+import {
   adminCreateAdminSchema,
   adminEditAdminFormSchema,
-  type AdminRole,
 } from "@/validations/admin";
 
 import { useCreateAdmin, useUpdateAdmin, type AdminRow } from "./use-admins";
@@ -51,6 +58,7 @@ interface AdminFormDialogProps {
   onOpenChange: (open: boolean) => void;
   admin: AdminRow | null;
   currentAdminId: string;
+  currentRole: string;
 }
 
 // One dialog for both modes: `admin` null = add, set = edit.
@@ -59,6 +67,7 @@ export function AdminFormDialog({
   onOpenChange,
   admin,
   currentAdminId,
+  currentRole,
 }: AdminFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -75,6 +84,7 @@ export function AdminFormDialog({
         <AdminForm
           admin={admin}
           currentAdminId={currentAdminId}
+          currentRole={currentRole}
           onClose={() => onOpenChange(false)}
         />
       </DialogContent>
@@ -85,14 +95,25 @@ export function AdminFormDialog({
 function AdminForm({
   admin,
   currentAdminId,
+  currentRole,
   onClose,
 }: {
   admin: AdminRow | null;
   currentAdminId: string;
+  currentRole: string;
   onClose: () => void;
 }) {
   const isEdit = admin !== null;
   const isSelf = isEdit && admin.id === currentAdminId;
+  const assignableRoles = ADMIN_ROLE_KEYS.filter(
+    (role) => roleCovers(currentRole, role) || role === admin?.role,
+  );
+  const defaultRole: AdminRole =
+    admin && isAdminRole(admin.role)
+      ? admin.role
+      : assignableRoles.includes(DEFAULT_ADMIN_ROLE)
+        ? DEFAULT_ADMIN_ROLE
+        : (assignableRoles[0] ?? DEFAULT_ADMIN_ROLE);
   const createAdmin = useCreateAdmin();
   const updateAdmin = useUpdateAdmin();
   const mutation = isEdit ? updateAdmin : createAdmin;
@@ -104,7 +125,7 @@ function AdminForm({
     defaultValues: {
       name: admin?.name ?? "",
       email: admin?.email ?? "",
-      role: admin?.role === "superadmin" ? "superadmin" : "admin",
+      role: defaultRole,
       password: "",
     },
   });
@@ -171,8 +192,11 @@ function AdminForm({
                   <SelectValue placeholder="Select role" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="admin">Admin</SelectItem>
-                  <SelectItem value="superadmin">Superadmin</SelectItem>
+                  {assignableRoles.map((role) => (
+                    <SelectItem key={role} value={role}>
+                      {ADMIN_ROLES[role].label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             )}

@@ -27,6 +27,7 @@ import {
 import { type AdminBlogPostRow } from "./use-blog-posts";
 
 export interface BlogRowActions {
+  canManage: boolean;
   onToggleStatus: (post: AdminBlogPostRow) => void;
   onDelete: (post: AdminBlogPostRow) => void;
 }
@@ -135,50 +136,63 @@ export function getColumns(
       id: "actions",
       header: "",
       sticky: "right",
-      cell: ({ row }) => (
-        <div className="flex justify-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
-                <MoreHorizontalIcon />
-                <span className="sr-only">Open menu</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem asChild>
-                <Link href={`${ROUTES.adminBlog}/${row.id}/edit`}>
-                  <PencilIcon />
-                  Edit
-                </Link>
-              </DropdownMenuItem>
-              {row.status === "published" && (
-                <DropdownMenuItem asChild>
-                  <a
-                    href={`${ROUTES.blog}/${row.slug}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <ExternalLinkIcon />
-                    View
-                  </a>
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem onClick={() => actions.onToggleStatus(row)}>
-                {row.status === "published" ? <EyeOffIcon /> : <SendIcon />}
-                {row.status === "published" ? "Unpublish" : "Publish"}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => actions.onDelete(row)}
-              >
-                <Trash2Icon />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      ),
+      cell: ({ row }) =>
+        (actions.canManage || row.status === "published") && (
+          <div className="flex justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm">
+                  <MoreHorizontalIcon />
+                  <span className="sr-only">Open menu</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                {actions.canManage && (
+                  <DropdownMenuItem asChild>
+                    <Link href={`${ROUTES.adminBlog}/${row.id}/edit`}>
+                      <PencilIcon />
+                      Edit
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                {row.status === "published" && (
+                  <DropdownMenuItem asChild>
+                    <a
+                      href={`${ROUTES.blog}/${row.slug}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <ExternalLinkIcon />
+                      View
+                    </a>
+                  </DropdownMenuItem>
+                )}
+                {actions.canManage && (
+                  <>
+                    <DropdownMenuItem
+                      onClick={() => actions.onToggleStatus(row)}
+                    >
+                      {row.status === "published" ? (
+                        <EyeOffIcon />
+                      ) : (
+                        <SendIcon />
+                      )}
+                      {row.status === "published" ? "Unpublish" : "Publish"}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => actions.onDelete(row)}
+                    >
+                      <Trash2Icon />
+                      Delete
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ),
     },
   ];
 }

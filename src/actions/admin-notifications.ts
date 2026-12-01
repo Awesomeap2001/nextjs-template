@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { can, PERMISSION_DENIED } from "@/constants/rbac";
 import { logger } from "@/lib/logger";
 import { adminActor, audit } from "@/server/audit";
 import { requireAdmin } from "@/server/auth/admin";
@@ -20,6 +21,7 @@ export async function adminSendNotification(
   input: SendNotificationInput,
 ): Promise<AdminNotificationActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "notifications.send")) return { error: PERMISSION_DENIED };
 
   const parsed = sendNotificationSchema.safeParse(input);
   if (!parsed.success) {
@@ -55,6 +57,7 @@ export async function adminDeleteNotification(
   id: string,
 ): Promise<AdminNotificationActionState> {
   const admin = await requireAdmin();
+  if (!can(admin, "notifications.send")) return { error: PERMISSION_DENIED };
   if (!z.string().uuid().safeParse(id).success) {
     return { error: "Invalid input" };
   }

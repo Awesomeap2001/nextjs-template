@@ -12,6 +12,7 @@ import {
 import { type Metadata } from "next";
 import Link from "next/link";
 
+import { can } from "@/constants/rbac";
 import { formatDateTime, formatTimeAgo } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/admin";
@@ -60,14 +61,17 @@ function greeting() {
 
 export default async function AdminDashboardPage() {
   const session = await requireAdmin();
+  const canUsers = can(session, "users.view");
+  const canMessages = can(session, "messages.view");
+  const canAdmins = can(session, "admins.view");
 
   const [admin, stats, signups, recentUsers, recentMessages] =
     await Promise.all([
       getAdminByEmail(session.email),
       getDashboardStats(),
-      getSignupsByDay(),
-      getRecentUsers(),
-      getRecentMessages(),
+      canUsers ? getSignupsByDay() : [],
+      canUsers ? getRecentUsers() : [],
+      canMessages ? getRecentMessages() : [],
     ]);
 
   const { users, admins, messages, activeUsers } = stats;
@@ -93,252 +97,268 @@ export default async function AdminDashboardPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          href="/admin/users"
-          icon={UsersIcon}
-          label="Total users"
-          value={users.total}
-          footer={
-            <span
-              className={cn(
-                "flex items-center gap-1",
-                weekDelta > 0 && "text-emerald-600 dark:text-emerald-400",
-                weekDelta < 0 && "text-destructive",
-              )}
-            >
-              {weekDelta >= 0 ? (
-                <TrendingUpIcon className="size-3.5" />
-              ) : (
-                <TrendingDownIcon className="size-3.5" />
-              )}
-              {users.thisWeek} new this week
-              <span className="text-muted-foreground">
-                ({weekDelta >= 0 ? "+" : ""}
-                {weekDelta} vs last)
-              </span>
-            </span>
-          }
-        />
-        <StatCard
-          href="/admin/users"
-          icon={BadgeCheckIcon}
-          label="Verified users"
-          value={`${verifiedPct}%`}
-          footer={
-            <div className="w-full space-y-1.5">
-              <Progress value={verifiedPct} className="h-1.5" />
-              <span>
-                {users.verified} of {users.total} verified
-              </span>
-            </div>
-          }
-        />
-        <StatCard
-          icon={WifiIcon}
-          label="Signed-in users"
-          value={activeUsers}
-          footer={<span>Users with an unexpired session</span>}
-        />
-        <StatCard
-          href="/admin/messages"
-          icon={InboxIcon}
-          label="Unread messages"
-          value={messages.unread}
-          highlight={messages.unread > 0}
-          footer={<span>{messages.total} messages total</span>}
-        />
+        {canUsers && (
+          <>
+            <StatCard
+              href="/admin/users"
+              icon={UsersIcon}
+              label="Total users"
+              value={users.total}
+              footer={
+                <span
+                  className={cn(
+                    "flex items-center gap-1",
+                    weekDelta > 0 && "text-emerald-600 dark:text-emerald-400",
+                    weekDelta < 0 && "text-destructive",
+                  )}
+                >
+                  {weekDelta >= 0 ? (
+                    <TrendingUpIcon className="size-3.5" />
+                  ) : (
+                    <TrendingDownIcon className="size-3.5" />
+                  )}
+                  {users.thisWeek} new this week
+                  <span className="text-muted-foreground">
+                    ({weekDelta >= 0 ? "+" : ""}
+                    {weekDelta} vs last)
+                  </span>
+                </span>
+              }
+            />
+            <StatCard
+              href="/admin/users"
+              icon={BadgeCheckIcon}
+              label="Verified users"
+              value={`${verifiedPct}%`}
+              footer={
+                <div className="w-full space-y-1.5">
+                  <Progress value={verifiedPct} className="h-1.5" />
+                  <span>
+                    {users.verified} of {users.total} verified
+                  </span>
+                </div>
+              }
+            />
+            <StatCard
+              icon={WifiIcon}
+              label="Signed-in users"
+              value={activeUsers}
+              footer={<span>Users with an unexpired session</span>}
+            />
+          </>
+        )}
+        {canMessages && (
+          <StatCard
+            href="/admin/messages"
+            icon={InboxIcon}
+            label="Unread messages"
+            value={messages.unread}
+            highlight={messages.unread > 0}
+            footer={<span>{messages.total} messages total</span>}
+          />
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Sign-ups</CardTitle>
-            <CardDescription>
-              {signupTotal} new users in the last {SIGNUP_CHART_DAYS} days
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex h-48 items-end gap-1.5">
-              {signups.map((d) => (
-                <Tooltip key={d.day}>
-                  <TooltipTrigger asChild>
-                    <div className="group flex h-full flex-1 flex-col justify-end">
-                      <div
-                        className={cn(
-                          "bg-primary/80 group-hover:bg-primary min-h-1 rounded-t-sm transition-colors",
-                          d.value === 0 &&
-                            "bg-muted group-hover:bg-muted-foreground/30",
-                        )}
-                        style={{ height: `${(d.value / maxSignups) * 100}%` }}
-                      />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {d.label}: {d.value} sign-up
-                    {d.value === 1 ? "" : "s"}
-                  </TooltipContent>
-                </Tooltip>
-              ))}
-            </div>
-            <div className="text-muted-foreground mt-2 flex justify-between text-xs">
-              <span>{signups[0]?.label}</span>
-              <span>Today</span>
-            </div>
-          </CardContent>
-        </Card>
+        {canUsers && (
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Sign-ups</CardTitle>
+              <CardDescription>
+                {signupTotal} new users in the last {SIGNUP_CHART_DAYS} days
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex h-48 items-end gap-1.5">
+                {signups.map((d) => (
+                  <Tooltip key={d.day}>
+                    <TooltipTrigger asChild>
+                      <div className="group flex h-full flex-1 flex-col justify-end">
+                        <div
+                          className={cn(
+                            "bg-primary/80 group-hover:bg-primary min-h-1 rounded-t-sm transition-colors",
+                            d.value === 0 &&
+                              "bg-muted group-hover:bg-muted-foreground/30",
+                          )}
+                          style={{ height: `${(d.value / maxSignups) * 100}%` }}
+                        />
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {d.label}: {d.value} sign-up
+                      {d.value === 1 ? "" : "s"}
+                    </TooltipContent>
+                  </Tooltip>
+                ))}
+              </div>
+              <div className="text-muted-foreground mt-2 flex justify-between text-xs">
+                <span>{signups[0]?.label}</span>
+                <span>Today</span>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Team</CardTitle>
-            <CardDescription>Admin accounts and security</CardDescription>
-            <CardAction>
-              <ShieldCheckIcon className="text-muted-foreground size-5" />
-            </CardAction>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div>
-              <div className="text-3xl font-semibold tabular-nums">
-                {admins.total}
+        {canAdmins && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Team</CardTitle>
+              <CardDescription>Admin accounts and security</CardDescription>
+              <CardAction>
+                <ShieldCheckIcon className="text-muted-foreground size-5" />
+              </CardAction>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div>
+                <div className="text-3xl font-semibold tabular-nums">
+                  {admins.total}
+                </div>
+                <p className="text-muted-foreground text-sm">Admins</p>
               </div>
-              <p className="text-muted-foreground text-sm">Admins</p>
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-sm">
-                <span>2FA enabled</span>
-                <span className="tabular-nums">
-                  {admins.withTotp}/{admins.total}
-                </span>
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-sm">
+                  <span>2FA enabled</span>
+                  <span className="tabular-nums">
+                    {admins.withTotp}/{admins.total}
+                  </span>
+                </div>
+                <Progress value={percent(admins.withTotp, admins.total)} />
+                {admins.withTotp < admins.total && (
+                  <p className="text-muted-foreground text-xs">
+                    Admins without 2FA can enable it from their user menu.
+                  </p>
+                )}
               </div>
-              <Progress value={percent(admins.withTotp, admins.total)} />
-              {admins.withTotp < admins.total && (
-                <p className="text-muted-foreground text-xs">
-                  Admins without 2FA can enable it from their user menu.
-                </p>
-              )}
-            </div>
-          </CardContent>
-          <CardFooter className="mt-auto">
-            <Button asChild variant="outline" size="sm" className="w-full">
-              <Link href="/admin/admins">
-                Manage admins <ArrowRightIcon />
-              </Link>
-            </Button>
-          </CardFooter>
-        </Card>
+            </CardContent>
+            <CardFooter className="mt-auto">
+              <Button asChild variant="outline" size="sm" className="w-full">
+                <Link href="/admin/admins">
+                  Manage admins <ArrowRightIcon />
+                </Link>
+              </Button>
+            </CardFooter>
+          </Card>
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Newest users</CardTitle>
-            <CardDescription>Latest sign-ups</CardDescription>
-            <CardAction>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/admin/users">
-                  View all <ArrowRightIcon />
-                </Link>
-              </Button>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            {recentUsers.length === 0 ? (
-              <EmptyState icon={UserPlusIcon} text="No users yet." />
-            ) : (
-              <ul className="divide-y">
-                {recentUsers.map((user) => (
-                  <li
-                    key={user.id}
-                    className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
-                  >
-                    <Avatar>
-                      {user.image && (
-                        <AvatarImage src={user.image} alt={user.name ?? ""} />
-                      )}
-                      <AvatarFallback>
-                        {(user.name ?? user.email).charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
-                        {user.name ?? "—"}
-                      </p>
-                      <p className="text-muted-foreground truncate text-xs">
-                        {user.email}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      {user.emailVerified ? (
-                        <Badge variant="secondary">Verified</Badge>
-                      ) : (
-                        <Badge variant="outline">Unverified</Badge>
-                      )}
-                      <span
-                        className="text-muted-foreground text-xs"
-                        title={formatDateTime(user.createdAt)}
-                      >
-                        {formatTimeAgo(user.createdAt)}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent messages</CardTitle>
-            <CardDescription>From the contact form</CardDescription>
-            <CardAction>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/admin/messages">
-                  View all <ArrowRightIcon />
-                </Link>
-              </Button>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            {recentMessages.length === 0 ? (
-              <EmptyState icon={InboxIcon} text="No messages yet." />
-            ) : (
-              <ul className="divide-y">
-                {recentMessages.map((msg) => (
-                  <li
-                    key={msg.id}
-                    className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
-                  >
-                    <span
-                      className={cn(
-                        "size-2 shrink-0 rounded-full",
-                        msg.status === "new" ? "bg-primary" : "bg-transparent",
-                      )}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className={cn(
-                          "truncate text-sm",
-                          msg.status === "new" && "font-semibold",
-                        )}
-                      >
-                        {msg.subject}
-                      </p>
-                      <p className="text-muted-foreground truncate text-xs">
-                        {msg.name}
-                      </p>
-                    </div>
-                    <span
-                      className="text-muted-foreground shrink-0 text-xs"
-                      title={formatDateTime(msg.createdAt)}
+        {canUsers && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Newest users</CardTitle>
+              <CardDescription>Latest sign-ups</CardDescription>
+              <CardAction>
+                <Button asChild variant="ghost" size="sm">
+                  <Link href="/admin/users">
+                    View all <ArrowRightIcon />
+                  </Link>
+                </Button>
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              {recentUsers.length === 0 ? (
+                <EmptyState icon={UserPlusIcon} text="No users yet." />
+              ) : (
+                <ul className="divide-y">
+                  {recentUsers.map((user) => (
+                    <li
+                      key={user.id}
+                      className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
                     >
-                      {formatTimeAgo(msg.createdAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+                      <Avatar>
+                        {user.image && (
+                          <AvatarImage src={user.image} alt={user.name ?? ""} />
+                        )}
+                        <AvatarFallback>
+                          {(user.name ?? user.email).charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">
+                          {user.name ?? "—"}
+                        </p>
+                        <p className="text-muted-foreground truncate text-xs">
+                          {user.email}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        {user.emailVerified ? (
+                          <Badge variant="secondary">Verified</Badge>
+                        ) : (
+                          <Badge variant="outline">Unverified</Badge>
+                        )}
+                        <span
+                          className="text-muted-foreground text-xs"
+                          title={formatDateTime(user.createdAt)}
+                        >
+                          {formatTimeAgo(user.createdAt)}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {canMessages && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent messages</CardTitle>
+              <CardDescription>From the contact form</CardDescription>
+              <CardAction>
+                <Button asChild variant="ghost" size="sm">
+                  <Link href="/admin/messages">
+                    View all <ArrowRightIcon />
+                  </Link>
+                </Button>
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              {recentMessages.length === 0 ? (
+                <EmptyState icon={InboxIcon} text="No messages yet." />
+              ) : (
+                <ul className="divide-y">
+                  {recentMessages.map((msg) => (
+                    <li
+                      key={msg.id}
+                      className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+                    >
+                      <span
+                        className={cn(
+                          "size-2 shrink-0 rounded-full",
+                          msg.status === "new"
+                            ? "bg-primary"
+                            : "bg-transparent",
+                        )}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={cn(
+                            "truncate text-sm",
+                            msg.status === "new" && "font-semibold",
+                          )}
+                        >
+                          {msg.subject}
+                        </p>
+                        <p className="text-muted-foreground truncate text-xs">
+                          {msg.name}
+                        </p>
+                      </div>
+                      <span
+                        className="text-muted-foreground shrink-0 text-xs"
+                        title={formatDateTime(msg.createdAt)}
+                      >
+                        {formatTimeAgo(msg.createdAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );
